@@ -63,13 +63,17 @@ const DEFAULT_GATEWAYS: Record<string, unknown> = {
   getnet: {
     label: "Getnet",
     costs: [{ id: "arancel", label: "Arancel", value: 2.0, vat: 21 }],
-    vat: 10.5,
+    vat: 21,
+    // Pago inmediato: 0,5278 %/día × días de adelanto sobre el neto. 4 días = jueves/viernes (peor caso sin feriados),
+    // usado en catálogo y carrito. La calculadora cuenta los días reales: 2 días hábiles de plazo estándar + feriados.
+    anticipation: { dailyRate: 0.5278, days: 4, settlementBusinessDays: 2 },
     plans: [
       { planKey: "1", label: "Credito/Debito 1 cuota", rate: 0 },
       { planKey: "3-estandar", label: "3 cuotas Estandar", rate: 7.41 },
       { planKey: "3-mipyme", label: "3 cuotas MiPyME", rate: 7.36 },
       { planKey: "6-estandar", label: "6 cuotas Estandar", rate: 12.64 },
       { planKey: "6-mipyme", label: "6 cuotas MiPyME", rate: 13.82 },
+      { planKey: "7", label: "7 cuotas Estandar", rate: 15.54 },
       { planKey: "9", label: "9 cuotas Estandar", rate: 18.95 },
       { planKey: "12", label: "12 cuotas Estandar", rate: 23.72 },
       { planKey: "18", label: "18 cuotas Estandar", rate: 32.11 },
@@ -212,6 +216,7 @@ export class CalculatorSettingsService {
       vat: input.vat ?? 21,
       costs: input.costs ?? [],
       plans: input.plans ?? [],
+      ...(input.anticipation ? { anticipation: input.anticipation } : {}),
     };
     const displayGatewayKey = current.displayGatewayKey || key;
     const saved = await this.settingsRepository.save({
@@ -238,6 +243,7 @@ export class CalculatorSettingsService {
       vat: input.vat != null ? input.vat : prev.vat,
       costs: input.costs != null ? input.costs : prev.costs,
       plans: input.plans != null ? input.plans : prev.plans,
+      anticipation: input.anticipation != null ? input.anticipation : prev.anticipation,
     };
     const saved = await this.settingsRepository.save({ ...current, gateways });
     await this.eventLogService.info("calculadora", "update_gateway", `Se actualizó la pasarela ${key}.`);
@@ -259,6 +265,74 @@ export class CalculatorSettingsService {
     const saved = await this.settingsRepository.save({ ...current, gateways, displayGatewayKey });
     await this.eventLogService.info("calculadora", "delete_gateway", `Se eliminó la pasarela ${key}.`);
     return this.toPublic(saved);
+  }
+
+  /**
+   * Actualiza la tasa de los planes existentes de una pasarela con las tasas publicadas.
+   * Solo toca planes cuya clave es "N" o "N-estandar" (nunca MiPyME ni el plan de 1 cuota) y no
+   * agrega ni quita planes. Un cambio mayor a `maxChangePts` puntos se omite y se avisa en el log.
+   */
+  async syncPlanRates(
+    keyParam: string,
+    published: Record<number, number>,
+    options: { dryRun?: boolean; maxChangePts?: number } = {}
+  ) {
+    const key = this.assertGatewayKey(keyParam);
+    const maxChangePts = options.maxChangePts ?? 5;
+    const current = await this.ensureSettings();
+    const gateways = this.asGatewayMap(current.gateways);
+    const gateway = gateways[key] as Record<string, unknown> | undefined;
+    if (!gateway || typeof gateway !== "object") {
+      throw new NotFoundException(`No existe la pasarela "${key}".`);
+    }
+
+    const plans = Array.isArray(gateway.plans)
+      ? (gateway.plans as { planKey?: string; label?: string; rate?: number }[])
+      : [];
+    const changes: { planKey: string; from: number; to: number }[] = [];
+    const skipped: { planKey: string; from: number; to: number; reason: string }[] = [];
+
+    const nextPlans = plans.map((plan) => {
+      const match = /^(\d+)(-estandar)?$/.exec(String(plan?.planKey ?? ""));
+      const installments = match ? Number(match[1]) : 0;
+      const to = published[installments];
+      if (!match || installments < 2 || to === undefined) return plan;
+
+      const from = Number(plan.rate) || 0;
+      if (Math.abs(to - from) < 0.005) return plan;
+      if (from > 0 && Math.abs(to - from) > maxChangePts) {
+        skipped.push({
+          planKey: String(plan.planKey),
+          from,
+          to,
+          reason: `cambio mayor a ${maxChangePts} puntos`,
+        });
+        return plan;
+      }
+      changes.push({ planKey: String(plan.planKey), from, to });
+      return { ...plan, rate: to };
+    });
+
+    const unmatchedPublished = Object.keys(published)
+      .map(Number)
+      .filter(
+        (n) => !plans.some((p) => new RegExp(`^${n}(-estandar)?$`).test(String(p?.planKey ?? "")))
+      );
+
+    if (!options.dryRun && changes.length > 0) {
+      gateways[key] = { ...gateway, plans: nextPlans };
+      await this.settingsRepository.save({ ...current, gateways });
+    }
+
+    await this.eventLogService[skipped.length > 0 ? "warn" : "info"](
+      "calculadora",
+      "sync_plan_rates",
+      `Sincronización de tasas ${key}: ${changes.length} actualizadas, ${skipped.length} omitidas${
+        options.dryRun ? " (simulación)" : ""
+      }.`,
+      { changes, skipped, unmatchedPublished }
+    );
+    return { changes, skipped, unmatchedPublished, dryRun: !!options.dryRun };
   }
 
   async setDisplayGateway(keyParam: string) {

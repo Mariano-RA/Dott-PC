@@ -7,6 +7,7 @@ import { api } from "@/constants/routes";
 import type {
   CalculatorConfig,
   GatewayConfigCalc,
+  GatewayAnticipation,
   GatewayCost,
   GatewayPlan,
 } from "./calculator-types";
@@ -65,6 +66,21 @@ export function gatewayDisplayLabel(key: string, label?: string): string {
   return KNOWN_LABELS[key] || key;
 }
 
+function parseAnticipation(raw: unknown): GatewayAnticipation | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const obj = raw as { dailyRate?: unknown; days?: unknown; vat?: unknown; settlementBusinessDays?: unknown };
+  const dailyRate = toNum(obj.dailyRate);
+  const days = toNum(obj.days);
+  if (dailyRate <= 0 || days <= 0) return undefined;
+  const settlementBusinessDays = toNum(obj.settlementBusinessDays);
+  return {
+    dailyRate,
+    days,
+    vat: obj.vat != null ? toNum(obj.vat) : undefined,
+    ...(settlementBusinessDays > 0 ? { settlementBusinessDays } : {}),
+  };
+}
+
 function buildGateway(g: unknown, key: string, flatVat: number): GatewayConfigCalc {
   if (!g || typeof g !== "object") return { label: gatewayDisplayLabel(key), vat: flatVat, plans: [] };
   const obj = g as Record<string, unknown>;
@@ -72,8 +88,9 @@ function buildGateway(g: unknown, key: string, flatVat: number): GatewayConfigCa
   const plans = parsePlans(obj.plans);
   const vat = obj.vat != null ? toNum(obj.vat) : flatVat;
   const label = gatewayDisplayLabel(key, typeof obj.label === "string" ? obj.label : undefined);
-  if (costs.length > 0) return { label, costs, vat, plans };
-  if (obj.instantRate != null) return { label, instantRate: toNum(obj.instantRate), vat, plans };
+  const anticipation = parseAnticipation(obj.anticipation);
+  if (costs.length > 0) return { label, costs, vat, plans, anticipation };
+  if (obj.instantRate != null) return { label, instantRate: toNum(obj.instantRate), vat, plans, anticipation };
   if (obj.cost24h != null)
     return {
       label,
@@ -81,6 +98,7 @@ function buildGateway(g: unknown, key: string, flatVat: number): GatewayConfigCa
       cost24h: toNum(obj.cost24h),
       vat,
       plans,
+      anticipation,
     };
   if (obj.advanceFee != null || obj.cardFee != null) {
     return {
@@ -89,9 +107,10 @@ function buildGateway(g: unknown, key: string, flatVat: number): GatewayConfigCa
       advanceFee: toNum(obj.advanceFee ?? DEFAULT_RATES.advanceFee),
       vat,
       plans,
+      anticipation,
     };
   }
-  return { label, vat, plans };
+  return { label, vat, plans, anticipation };
 }
 
 /**
@@ -133,7 +152,13 @@ export async function fetchCalculatorConfig(): Promise<CalculatorConfig> {
         ? configJson.settings.displayGatewayKey
         : Object.keys(gateways)[0] ?? null;
 
-    return { flat, gateways, displayGatewayKey };
+    const holidays = Array.isArray(configJson?.settings?.holidays)
+      ? (configJson.settings.holidays as unknown[]).filter(
+          (d): d is string => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d)
+        )
+      : [];
+
+    return { flat, gateways, displayGatewayKey, holidays };
   } catch {
     return {
       flat: {

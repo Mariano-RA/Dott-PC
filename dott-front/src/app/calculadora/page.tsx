@@ -7,6 +7,10 @@ import {
   formatPercent,
 } from "./hooks/useCalculatorLogic";
 
+function formatDay(date: Date): string {
+  return date.toLocaleDateString("es-AR", { weekday: "long", day: "2-digit", month: "2-digit" });
+}
+
 export default function CalculadoraPage() {
   const {
     netAmountInput,
@@ -15,6 +19,8 @@ export default function CalculadoraPage() {
     setSelectedPaymentOption,
     selectedGateway,
     setSelectedGateway,
+    saleDateInput,
+    setSaleDateInput,
     gatewayOptions,
     paymentOptions,
     calculation,
@@ -50,6 +56,14 @@ export default function CalculadoraPage() {
               value={netAmountInput}
               onChange={(event) => setNetAmountInput(event.target.value)}
               placeholder="0"
+            />
+
+            <Input
+              label="Fecha de la venta"
+              type="date"
+              value={saleDateInput}
+              onChange={(event) => setSaleDateInput(event.target.value)}
+              helpText="Define cuántos días se adelanta el cobro (fines de semana y feriados suman días)."
             />
 
             <div className="space-y-2">
@@ -171,6 +185,33 @@ export default function CalculadoraPage() {
                                 + {formatCurrency(calculation.breakdown.planAmount ?? 0)}
                               </p>
                             </div>
+                          </div>
+                        )}
+                        {calculation.breakdown.anticipationLabel != null && (
+                          <div className="rounded-lg border border-red-200/80 bg-white p-4 dark:border-red-800/40 dark:bg-red-950/10">
+                            <p className="text-xs font-semibold uppercase tracking-wider text-red-800/90 dark:text-red-300/90">
+                              Costo de anticipación
+                            </p>
+                            <div className="mt-2 flex flex-wrap items-baseline justify-between gap-2">
+                              <p className="text-sm text-muted-foreground">
+                                {calculation.breakdown.anticipationLabel} = {formatPercent(calculation.breakdown.anticipationRatePct ?? 0)}
+                                {calculation.breakdown.anticipationVatPct != null ? ` + IVA ${formatPercent(calculation.breakdown.anticipationVatPct)}` : " + IVA"}
+                              </p>
+                              <p className="font-semibold text-red-950 dark:text-red-100">
+                                + {formatCurrency(calculation.breakdown.anticipationAmount ?? 0)}
+                              </p>
+                            </div>
+                            {calculation.breakdown.settlementDate != null && (
+                              <p className="mt-1 text-xs text-muted-foreground">
+                                Sin anticipación se acreditaría el {formatDay(calculation.breakdown.settlementDate)}
+                                {calculation.breakdown.settlementHolidays?.length
+                                  ? ` (feriado: ${calculation.breakdown.settlementHolidays
+                                      .map((d) => formatDay(new Date(`${d}T12:00:00`)))
+                                      .join(", ")})`
+                                  : ""}
+                                .
+                              </p>
+                            )}
                           </div>
                         )}
                       </div>

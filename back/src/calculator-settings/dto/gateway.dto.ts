@@ -1,6 +1,7 @@
 import { Type } from "class-transformer";
 import {
   IsArray,
+  IsInt,
   IsNumber,
   IsOptional,
   IsString,
@@ -52,6 +53,36 @@ export class GatewayPlanItemDto {
   rate: number;
 }
 
+/** Costo de anticipación: tasa diaria (%) × días de adelanto, sobre el neto restante. */
+export class GatewayAnticipationDto {
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 6 })
+  @Min(0)
+  @Max(100)
+  dailyRate: number;
+
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(60)
+  days: number;
+
+  /** Plazo estándar de acreditación (días hábiles). Si está, la calculadora cuenta los días según la fecha de venta. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(30)
+  settlementBusinessDays?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 4 })
+  @Min(0)
+  @Max(1000)
+  vat?: number;
+}
+
 export class UpsertGatewayDto {
   @IsOptional()
   @IsString()
@@ -81,6 +112,11 @@ export class UpsertGatewayDto {
   @ValidateNested({ each: true })
   @Type(() => GatewayPlanItemDto)
   plans?: GatewayPlanItemDto[];
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => GatewayAnticipationDto)
+  anticipation?: GatewayAnticipationDto;
 }
 
 export class DisplayGatewayDto {
