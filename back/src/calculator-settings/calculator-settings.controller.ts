@@ -1,5 +1,6 @@
-import { Body, Controller, Delete, Get, Param, Post, Put, SetMetadata, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Param, Post, Put, Query, SetMetadata, UseGuards } from "@nestjs/common";
 import { CalculatorSettingsService } from "./calculator-settings.service";
+import { GetnetRatesSyncService } from "./getnet-rates-sync.service";
 import { CalculatorSettingDto } from "./dto/calculator-setting.dto";
 import { DisplayGatewayDto, UpsertGatewayDto } from "./dto/gateway.dto";
 import { AuthorizationGuard } from "src/authTest/authorization.guard";
@@ -7,7 +8,10 @@ import { PermissionGuard } from "src/authTest/permission.guard";
 
 @Controller("calculator-settings")
 export class CalculatorSettingsController {
-  constructor(private readonly calculatorSettingsService: CalculatorSettingsService) {}
+  constructor(
+    private readonly calculatorSettingsService: CalculatorSettingsService,
+    private readonly getnetRatesSyncService: GetnetRatesSyncService
+  ) {}
 
   @Get()
   async getSettings() {
@@ -40,6 +44,14 @@ export class CalculatorSettingsController {
   @Delete("gateways/:key")
   async deleteGateway(@Param("key") key: string) {
     return this.calculatorSettingsService.deleteGateway(key);
+  }
+
+  /** Actualiza ahora las tasas de cuotas de Getnet. `?dryRun=true` solo informa qué cambiaría. */
+  @UseGuards(AuthorizationGuard, PermissionGuard)
+  @SetMetadata("permissions", ["create:tablas"])
+  @Post("sync-getnet")
+  async syncGetnet(@Query("dryRun") dryRun?: string) {
+    return this.getnetRatesSyncService.sync({ dryRun: dryRun === "true" });
   }
 
   @UseGuards(AuthorizationGuard, PermissionGuard)

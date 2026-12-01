@@ -64,7 +64,21 @@ function AdminPage() {
 
   type GatewayPlan = { planKey: string; label: string; rate: string };
   type GatewayCost = { id: string; label: string; value: string; vat?: string };
-  type GatewayConfig = { label: string; costs: GatewayCost[]; vat: string; plans: GatewayPlan[] };
+  type GatewayAnticipation = { dailyRate: string; days: string };
+  type GatewayConfig = {
+    label: string;
+    costs: GatewayCost[];
+    vat: string;
+    plans: GatewayPlan[];
+    anticipation?: GatewayAnticipation;
+  };
+
+  const parseAnticipationForFetch = (raw: unknown): GatewayAnticipation | undefined => {
+    if (!raw || typeof raw !== "object") return undefined;
+    const a = raw as { dailyRate?: unknown; days?: unknown };
+    if (a.dailyRate == null && a.days == null) return undefined;
+    return { dailyRate: String(a.dailyRate ?? "0"), days: String(a.days ?? "0") };
+  };
 
   const knownGatewayLabel = (key: string, label?: string): string => {
     const trimmed = String(label || "").trim();
@@ -167,9 +181,10 @@ function AdminPage() {
     const plansFromApi = parsePlansForFetch(obj.plans);
     const vat = obj.vat != null ? String(obj.vat) : "21";
     const label = knownGatewayLabel(key, typeof obj.label === "string" ? obj.label : undefined);
+    const anticipation = parseAnticipationForFetch(obj.anticipation);
 
     if (costsFromApi.length > 0) {
-      return { label, costs: costsFromApi, vat, plans: plansFromApi.length > 0 ? plansFromApi : defaultPlans };
+      return { label, costs: costsFromApi, vat, plans: plansFromApi.length > 0 ? plansFromApi : defaultPlans, anticipation };
     }
 
     if (obj.instantRate != null) {
@@ -178,6 +193,7 @@ function AdminPage() {
         costs: [{ id: "instantRate", label: "Costo por cobro en el momento", value: String(obj.instantRate) }],
         vat,
         plans: plansFromApi.length > 0 ? plansFromApi : defaultPlansMercadopago,
+        anticipation,
       };
     }
     if (obj.cost24h != null) {
@@ -189,6 +205,7 @@ function AdminPage() {
         ],
         vat,
         plans: plansFromApi.length > 0 ? plansFromApi : defaultPlansStandard,
+        anticipation,
       };
     }
     if (obj.advanceFee != null || obj.cardFee != null) {
@@ -200,9 +217,10 @@ function AdminPage() {
         ],
         vat,
         plans: plansFromApi.length > 0 ? plansFromApi : defaultPlansStandard,
+        anticipation,
       };
     }
-    return { ...defaultGateway(defaultCosts, defaultPlans, label), vat, plans: plansFromApi.length > 0 ? plansFromApi : defaultPlans };
+    return { ...defaultGateway(defaultCosts, defaultPlans, label), vat, plans: plansFromApi.length > 0 ? plansFromApi : defaultPlans, anticipation };
   };
 
   const defaultsForKey = (key: string): { costs: GatewayCost[]; plans: GatewayPlan[] } => {
@@ -841,7 +859,13 @@ function AdminPage() {
     const toNum = (s: string) => Number(String(s).replace(",", "."));
     const gatewaysPayload: Record<
       string,
-      { label: string; costs: { id: string; label: string; value: number; vat?: number }[]; vat: number; plans: { planKey: string; label: string; rate: number }[] }
+      {
+        label: string;
+        costs: { id: string; label: string; value: number; vat?: number }[];
+        vat: number;
+        plans: { planKey: string; label: string; rate: number }[];
+        anticipation?: { dailyRate: number; days: number };
+      }
     > = {};
     for (const key of Object.keys(calculatorConfig.gateways)) {
       const g = calculatorConfig.gateways[key];
@@ -874,11 +898,22 @@ function AdminPage() {
         setAlerta({ show: true, type: "error", message: `Pasarela "${key}": revisá que cada plan tenga una tasa numérica.` });
         return;
       }
+      let anticipationPayload: { dailyRate: number; days: number } | undefined;
+      if (g.anticipation && (String(g.anticipation.dailyRate).trim() || String(g.anticipation.days).trim())) {
+        const dailyRate = toNum(g.anticipation.dailyRate);
+        const days = toNum(g.anticipation.days);
+        if (!Number.isFinite(dailyRate) || !Number.isFinite(days) || dailyRate < 0 || days < 0) {
+          setAlerta({ show: true, type: "error", message: `Pasarela "${key}": revisá la tasa diaria y los días de anticipación.` });
+          return;
+        }
+        if (dailyRate > 0 && days > 0) anticipationPayload = { dailyRate, days };
+      }
       gatewaysPayload[key] = {
         label: knownGatewayLabel(key, g.label),
         costs: costsPayload,
         vat,
         plans: plansPayload,
+        ...(anticipationPayload ? { anticipation: anticipationPayload } : {}),
       };
     }
     const firstKey = Object.keys(gatewaysPayload)[0];
@@ -1420,6 +1455,40 @@ function AdminPage() {
                           setCalculatorConfig((prev) => {
                             const prevGw = prev.gateways[gatewayKey] ?? gw;
                             return { ...prev, gateways: { ...prev.gateways, [gatewayKey]: { ...prevGw, vat: event.target.value } } };
+                          })
+                        }
+                      />
+                    </div>
+
+                    <p className="mt-4 text-xs font-medium text-foreground">Costo de anticipación (pago inmediato)</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Se calcula como tasa diaria × días de adelanto sobre el neto que queda después de los demás costos (más IVA).
+                      Dejá vacío si la pasarela no lo cobra. En Getnet: 0,5278 %/día; 4 días cubre ventas de jueves y viernes.
+                    </p>
+                    <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                      <Input
+                        label="Tasa diaria (%)"
+                        type="number"
+                        step="0.0001"
+                        value={gw.anticipation?.dailyRate ?? ""}
+                        onChange={(event) =>
+                          setCalculatorConfig((prev) => {
+                            const prevGw = prev.gateways[gatewayKey] ?? gw;
+                            const anticipation = { dailyRate: event.target.value, days: prevGw.anticipation?.days ?? "" };
+                            return { ...prev, gateways: { ...prev.gateways, [gatewayKey]: { ...prevGw, anticipation } } };
+                          })
+                        }
+                      />
+                      <Input
+                        label="Días de adelanto"
+                        type="number"
+                        step="1"
+                        value={gw.anticipation?.days ?? ""}
+                        onChange={(event) =>
+                          setCalculatorConfig((prev) => {
+                            const prevGw = prev.gateways[gatewayKey] ?? gw;
+                            const anticipation = { dailyRate: prevGw.anticipation?.dailyRate ?? "", days: event.target.value };
+                            return { ...prev, gateways: { ...prev.gateways, [gatewayKey]: { ...prevGw, anticipation } } };
                           })
                         }
                       />

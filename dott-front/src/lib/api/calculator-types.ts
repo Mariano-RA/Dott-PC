@@ -14,12 +14,19 @@ export type CalculatorRates = {
   vat: number;
 };
 
+/**
+ * Costo de anticipación (pago inmediato): tasa diaria (%) × días de adelanto, calculada sobre el
+ * NETO que queda después de los demás costos, más IVA (por defecto el de la pasarela).
+ */
+export type GatewayAnticipation = { dailyRate: number; days: number; vat?: number };
+
 /** Config unificada: costos editables (array) + IVA + planes. También soporta forma legacy. */
 export type GatewayConfigCalc = {
   label?: string;
   costs?: GatewayCost[];
   vat: number;
   plans?: GatewayPlan[];
+  anticipation?: GatewayAnticipation;
   cardFee?: number;
   advanceFee?: number;
   cost24h?: number;

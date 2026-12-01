@@ -149,6 +149,17 @@ export type GatewayPlanRateLike = {
   rate?: number;
 };
 
+/**
+ * Costo de anticipación (pago inmediato): tasa diaria × días de adelanto, aplicada sobre el
+ * NETO que queda después de los demás costos (no sobre el bruto), más IVA.
+ * `dailyRate` y `days` en %/día y días corridos respectivamente.
+ */
+export type GatewayAnticipationLike = {
+  dailyRate?: number;
+  days?: number;
+  vat?: number;
+};
+
 /** Config de pasarela (calculator-settings.gateways[key]). */
 export type GatewayConfigLike = {
   label?: string;
@@ -159,7 +170,35 @@ export type GatewayConfigLike = {
   advanceFee?: number;
   cost24h?: number;
   instantRate?: number;
+  anticipation?: GatewayAnticipationLike;
 };
+
+/** Tasa de anticipación con IVA (fracción), o 0 si la pasarela no la define. */
+export function tasaAnticipacionConIva(
+  anticipation: GatewayAnticipationLike | null | undefined,
+  gatewayVat: number
+): number {
+  const dailyRate = Number(anticipation?.dailyRate);
+  const days = Number(anticipation?.days);
+  if (!Number.isFinite(dailyRate) || !Number.isFinite(days) || dailyRate <= 0 || days <= 0) {
+    return 0;
+  }
+  const vat = Number.isFinite(Number(anticipation?.vat))
+    ? Number(anticipation?.vat)
+    : gatewayVat;
+  return (dailyRate * days / 100) * (1 + vat / 100);
+}
+
+/**
+ * Deducción total como fracción del bruto: costos sobre bruto (G) más anticipación sobre el neto
+ * restante => G + A × (1 − G).
+ */
+export function deduccionTotalConAnticipacion(
+  grossBasedDeduction: number,
+  anticipationWithVat: number
+): number {
+  return grossBasedDeduction + anticipationWithVat * (1 - grossBasedDeduction);
+}
 
 /**
  * Cuotas de vitrina con la misma ecuación que la calculadora/carrito:
@@ -180,7 +219,9 @@ export function calcularValorCuotasDesdeGateway(
   const hasCostsArray = costsArr.length > 0;
   const hasPerItemVat = hasCostsArray && costsArr.some((c) => c?.vat != null);
 
-  const totalDeductionRateFn = (planRate: number): number => {
+  const anticipationWithVat = tasaAnticipacionConIva(gateway?.anticipation, gatewayVat);
+
+  const grossDeductionRateFn = (planRate: number): number => {
     if (hasPerItemVat) {
       const costsDeduction = costsArr.reduce((s, c) => {
         const value = Number(c?.value) || 0;
@@ -198,6 +239,9 @@ export function calcularValorCuotasDesdeGateway(
           (Number(gateway?.cost24h) || 0) / 100;
     return (costsRate + planRate) * (1 + vatRate);
   };
+
+  const totalDeductionRateFn = (planRate: number): number =>
+    deduccionTotalConAnticipacion(grossDeductionRateFn(planRate), anticipationWithVat);
 
   return plans.map((plan) => {
     const planKey = String(plan?.planKey ?? "");

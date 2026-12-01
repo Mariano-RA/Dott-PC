@@ -173,6 +173,22 @@ export default function CalculadoraPage() {
                             </div>
                           </div>
                         )}
+                        {calculation.breakdown.anticipationLabel != null && (
+                          <div className="rounded-lg border border-red-200/80 bg-white p-4 dark:border-red-800/40 dark:bg-red-950/10">
+                            <p className="text-xs font-semibold uppercase tracking-wider text-red-800/90 dark:text-red-300/90">
+                              Costo de anticipación
+                            </p>
+                            <div className="mt-2 flex flex-wrap items-baseline justify-between gap-2">
+                              <p className="text-sm text-muted-foreground">
+                                {calculation.breakdown.anticipationLabel} = {formatPercent(calculation.breakdown.anticipationRatePct ?? 0)}
+                                {calculation.breakdown.anticipationVatPct != null ? ` + IVA ${formatPercent(calculation.breakdown.anticipationVatPct)}` : " + IVA"}
+                              </p>
+                              <p className="font-semibold text-red-950 dark:text-red-100">
+                                + {formatCurrency(calculation.breakdown.anticipationAmount ?? 0)}
+                              </p>
+                            </div>
+                          </div>
+                        )}
                       </div>
                     ) : (
                       <div className="rounded-lg border border-red-200/80 bg-white p-4 text-sm dark:border-red-800/40 dark:bg-red-950/10">
