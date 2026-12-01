@@ -1,6 +1,7 @@
 import { Body, Controller, Delete, Get, Param, Post, Put, Query, SetMetadata, UseGuards } from "@nestjs/common";
 import { CalculatorSettingsService } from "./calculator-settings.service";
 import { GetnetRatesSyncService } from "./getnet-rates-sync.service";
+import { HolidaysService } from "./holidays.service";
 import { CalculatorSettingDto } from "./dto/calculator-setting.dto";
 import { DisplayGatewayDto, UpsertGatewayDto } from "./dto/gateway.dto";
 import { AuthorizationGuard } from "src/authTest/authorization.guard";
@@ -10,12 +11,15 @@ import { PermissionGuard } from "src/authTest/permission.guard";
 export class CalculatorSettingsController {
   constructor(
     private readonly calculatorSettingsService: CalculatorSettingsService,
-    private readonly getnetRatesSyncService: GetnetRatesSyncService
+    private readonly getnetRatesSyncService: GetnetRatesSyncService,
+    private readonly holidaysService: HolidaysService
   ) {}
 
   @Get()
   async getSettings() {
-    return this.calculatorSettingsService.getSettings();
+    const settings = await this.calculatorSettingsService.getSettings();
+    // Feriados para que la calculadora cuente los días de adelanto según la fecha de venta.
+    return { ...settings, holidays: this.holidaysService.getHolidays() };
   }
 
   @UseGuards(AuthorizationGuard, PermissionGuard)

@@ -9,7 +9,10 @@ import type {
   CalculatorRates,
 } from "@/lib/api/calculator-types";
 import {
+  anticipationForSaleDate,
   anticipationRateWithVat,
+  fromIsoDate,
+  toIsoDate,
   totalDeductionWithAnticipation,
 } from "@/lib/gateway-deduction";
 
@@ -55,6 +58,9 @@ export type CalculationBreakdown = {
   anticipationRatePct?: number;
   anticipationVatPct?: number;
   anticipationAmount?: number;
+  /** Acreditación estándar que se adelanta (solo si la pasarela define el plazo en días hábiles). */
+  settlementDate?: Date;
+  settlementHolidays?: string[];
 };
 
 export type CalculationResult = {
@@ -75,6 +81,8 @@ export function useCalculatorLogic() {
   const [selectedGateway, setSelectedGateway] = useState<string>("tacataca");
   const [config, setConfig] = useState<CalculatorConfig | null>(null);
   const [loadingRates, setLoadingRates] = useState(true);
+  // Fecha de la venta: define cuántos días se adelanta la acreditación (fines de semana y feriados).
+  const [saleDateInput, setSaleDateInput] = useState<string>(() => toIsoDate(new Date()));
 
   useEffect(() => {
     let cancelled = false;
@@ -186,7 +194,13 @@ export function useCalculatorLogic() {
     }
 
     // Anticipación: tasa diaria × días, sobre el neto que queda tras los costos anteriores.
-    const anticipationWithVat = anticipationRateWithVat(g?.anticipation, gatewayVat);
+    // Con plazo en días hábiles, los días salen de la fecha de venta; si no, se usan los fijos.
+    const { anticipation, settlement } = anticipationForSaleDate(
+      g?.anticipation,
+      fromIsoDate(saleDateInput) ?? new Date(),
+      effectiveConfig.holidays ?? []
+    );
+    const anticipationWithVat = anticipationRateWithVat(anticipation, gatewayVat);
     const totalDeductionRate = totalDeductionWithAnticipation(
       grossBasedDeductionRate,
       anticipationWithVat
@@ -322,14 +336,20 @@ export function useCalculatorLogic() {
         planRatePct: planRate * 100,
         planAmount,
         planVatPct: hasPerItemVat ? gatewayVat : undefined,
-        ...(anticipationWithVat > 0 && g?.anticipation
+        ...(anticipationWithVat > 0 && anticipation
           ? {
-              anticipationLabel: `Anticipación (${g.anticipation.days} días × ${formatPercent(
-                g.anticipation.dailyRate
+              anticipationLabel: `Anticipación (${anticipation.days} días × ${formatPercent(
+                anticipation.dailyRate
               )}/día, sobre el neto)`,
-              anticipationRatePct: g.anticipation.dailyRate * g.anticipation.days,
-              anticipationVatPct: g.anticipation.vat ?? gatewayVat,
+              anticipationRatePct: anticipation.dailyRate * anticipation.days,
+              anticipationVatPct: anticipation.vat ?? gatewayVat,
               anticipationAmount,
+              ...(settlement
+                ? {
+                    settlementDate: settlement.settlementDate,
+                    settlementHolidays: settlement.holidaysInBetween,
+                  }
+                : {}),
             }
           : {}),
       },
@@ -339,6 +359,8 @@ export function useCalculatorLogic() {
     selectedPaymentOption,
     selectedGateway,
     effectiveConfig.gateways,
+    effectiveConfig.holidays,
+    saleDateInput,
     rates,
   ]);
 
@@ -349,6 +371,8 @@ export function useCalculatorLogic() {
     setSelectedPaymentOption,
     selectedGateway,
     setSelectedGateway,
+    saleDateInput,
+    setSaleDateInput,
     gatewayOptions,
     paymentOptions,
     calculation,

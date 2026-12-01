@@ -68,11 +68,17 @@ export function gatewayDisplayLabel(key: string, label?: string): string {
 
 function parseAnticipation(raw: unknown): GatewayAnticipation | undefined {
   if (!raw || typeof raw !== "object") return undefined;
-  const obj = raw as { dailyRate?: unknown; days?: unknown; vat?: unknown };
+  const obj = raw as { dailyRate?: unknown; days?: unknown; vat?: unknown; settlementBusinessDays?: unknown };
   const dailyRate = toNum(obj.dailyRate);
   const days = toNum(obj.days);
   if (dailyRate <= 0 || days <= 0) return undefined;
-  return { dailyRate, days, vat: obj.vat != null ? toNum(obj.vat) : undefined };
+  const settlementBusinessDays = toNum(obj.settlementBusinessDays);
+  return {
+    dailyRate,
+    days,
+    vat: obj.vat != null ? toNum(obj.vat) : undefined,
+    ...(settlementBusinessDays > 0 ? { settlementBusinessDays } : {}),
+  };
 }
 
 function buildGateway(g: unknown, key: string, flatVat: number): GatewayConfigCalc {
@@ -146,7 +152,13 @@ export async function fetchCalculatorConfig(): Promise<CalculatorConfig> {
         ? configJson.settings.displayGatewayKey
         : Object.keys(gateways)[0] ?? null;
 
-    return { flat, gateways, displayGatewayKey };
+    const holidays = Array.isArray(configJson?.settings?.holidays)
+      ? (configJson.settings.holidays as unknown[]).filter(
+          (d): d is string => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d)
+        )
+      : [];
+
+    return { flat, gateways, displayGatewayKey, holidays };
   } catch {
     return {
       flat: {

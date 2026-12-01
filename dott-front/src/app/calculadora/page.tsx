@@ -7,6 +7,10 @@ import {
   formatPercent,
 } from "./hooks/useCalculatorLogic";
 
+function formatDay(date: Date): string {
+  return date.toLocaleDateString("es-AR", { weekday: "long", day: "2-digit", month: "2-digit" });
+}
+
 export default function CalculadoraPage() {
   const {
     netAmountInput,
@@ -15,6 +19,8 @@ export default function CalculadoraPage() {
     setSelectedPaymentOption,
     selectedGateway,
     setSelectedGateway,
+    saleDateInput,
+    setSaleDateInput,
     gatewayOptions,
     paymentOptions,
     calculation,
@@ -50,6 +56,14 @@ export default function CalculadoraPage() {
               value={netAmountInput}
               onChange={(event) => setNetAmountInput(event.target.value)}
               placeholder="0"
+            />
+
+            <Input
+              label="Fecha de la venta"
+              type="date"
+              value={saleDateInput}
+              onChange={(event) => setSaleDateInput(event.target.value)}
+              helpText="Define cuántos días se adelanta el cobro (fines de semana y feriados suman días)."
             />
 
             <div className="space-y-2">
@@ -187,6 +201,17 @@ export default function CalculadoraPage() {
                                 + {formatCurrency(calculation.breakdown.anticipationAmount ?? 0)}
                               </p>
                             </div>
+                            {calculation.breakdown.settlementDate != null && (
+                              <p className="mt-1 text-xs text-muted-foreground">
+                                Sin anticipación se acreditaría el {formatDay(calculation.breakdown.settlementDate)}
+                                {calculation.breakdown.settlementHolidays?.length
+                                  ? ` (feriado: ${calculation.breakdown.settlementHolidays
+                                      .map((d) => formatDay(new Date(`${d}T12:00:00`)))
+                                      .join(", ")})`
+                                  : ""}
+                                .
+                              </p>
+                            )}
                           </div>
                         )}
                       </div>

@@ -64,8 +64,9 @@ const DEFAULT_GATEWAYS: Record<string, unknown> = {
     label: "Getnet",
     costs: [{ id: "arancel", label: "Arancel", value: 2.0, vat: 21 }],
     vat: 21,
-    // Pago inmediato: 0,5278 %/día × días de adelanto sobre el neto. 4 días = jueves/viernes (peor caso sin feriados).
-    anticipation: { dailyRate: 0.5278, days: 4 },
+    // Pago inmediato: 0,5278 %/día × días de adelanto sobre el neto. 4 días = jueves/viernes (peor caso sin feriados),
+    // usado en catálogo y carrito. La calculadora cuenta los días reales: 2 días hábiles de plazo estándar + feriados.
+    anticipation: { dailyRate: 0.5278, days: 4, settlementBusinessDays: 2 },
     plans: [
       { planKey: "1", label: "Credito/Debito 1 cuota", rate: 0 },
       { planKey: "3-estandar", label: "3 cuotas Estandar", rate: 7.41 },

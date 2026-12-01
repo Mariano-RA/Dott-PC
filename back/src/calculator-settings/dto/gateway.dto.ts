@@ -1,6 +1,7 @@
 import { Type } from "class-transformer";
 import {
   IsArray,
+  IsInt,
   IsNumber,
   IsOptional,
   IsString,
@@ -65,6 +66,14 @@ export class GatewayAnticipationDto {
   @Min(0)
   @Max(60)
   days: number;
+
+  /** Plazo estándar de acreditación (días hábiles). Si está, la calculadora cuenta los días según la fecha de venta. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(30)
+  settlementBusinessDays?: number;
 
   @IsOptional()
   @Type(() => Number)
