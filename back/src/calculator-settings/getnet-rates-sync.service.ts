@@ -36,8 +36,11 @@ export class GetnetRatesSyncService {
     private readonly eventLogService: EventLogService
   ) {}
 
-  /** Lunes 04:00. Nunca lanza: un fallo queda en el log de eventos y se conservan las tasas actuales. */
-  @Cron("0 4 * * 1")
+  /**
+   * Cada 2 días a las 04:00 (días impares del mes; entre el 31 y el 1 corre dos días seguidos).
+   * Nunca lanza: un fallo queda en el log de eventos y se conservan las tasas actuales.
+   */
+  @Cron("0 4 */2 * *")
   async scheduledSync() {
     try {
       await this.sync();
