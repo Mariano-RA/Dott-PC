@@ -88,7 +88,7 @@ services:
       - dottpc_net
 
   backend:
-    image: ${DOCKERHUB_BACKEND_IMAGE:-marianora/dott-back:e8915bd}
+    image: ${DOCKERHUB_BACKEND_IMAGE:-marianora/dott-back:latest}
     container_name: dottpc-back
     restart: unless-stopped
     expose:
