@@ -26,11 +26,15 @@ function parsePlans(arr: unknown): GatewayPlan[] {
   return arr
     .filter((p) => p && typeof (p as { planKey?: unknown }).planKey === "string")
     .map((p) => {
-      const item = p as { planKey?: string; label?: string; rate?: unknown };
+      const item = p as { planKey?: string; label?: string; rate?: unknown; settlementBusinessDays?: unknown };
+      const settlementBusinessDays = toNum(item.settlementBusinessDays);
       return {
         planKey: String(item.planKey),
         label: typeof item.label === "string" ? item.label : String(item.planKey ?? ""),
         rate: toNum(item.rate),
+        ...(Number.isInteger(settlementBusinessDays) && settlementBusinessDays > 0
+          ? { settlementBusinessDays }
+          : {}),
       };
     })
     .filter((p) => p.planKey.trim());

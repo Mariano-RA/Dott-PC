@@ -3,7 +3,13 @@
  * Usados por el servicio calculator y por useCalculatorLogic.
  */
 
-export type GatewayPlan = { planKey: string; label: string; rate: number };
+export type GatewayPlan = {
+  planKey: string;
+  label: string;
+  rate: number;
+  /** Plazo estándar propio del plan (días hábiles); reemplaza el de la pasarela. */
+  settlementBusinessDays?: number;
+};
 
 export type GatewayCost = { id: string; label: string; value: number; vat?: number };
 

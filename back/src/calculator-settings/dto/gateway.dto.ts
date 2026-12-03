@@ -51,6 +51,17 @@ export class GatewayPlanItemDto {
   @Min(0)
   @Max(1000)
   rate: number;
+
+  /**
+   * Plazo estándar propio del plan (días hábiles). Reemplaza el de la pasarela para la anticipación;
+   * p. ej. Getnet acredita crédito en 1 pago a 8 días hábiles y en cuotas a 2.
+   */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(30)
+  settlementBusinessDays?: number;
 }
 
 /** Costo de anticipación: tasa diaria (%) × días de adelanto, sobre el neto restante. */

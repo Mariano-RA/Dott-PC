@@ -1,4 +1,4 @@
-import { calcularValorCuotasDesdeGateway } from "./precio-cuota.helper";
+import { calcularValorCuotasDesdeGateway, diasCorridosPeorCaso } from "./precio-cuota.helper";
 
 describe("calcularValorCuotasDesdeGateway", () => {
   it("uses calculator formula with costs, vat and plan rate", () => {
@@ -41,6 +41,34 @@ describe("calcularValorCuotasDesdeGateway", () => {
       anticipation: { dailyRate: 0.5278, days: 0 },
     });
     expect(con.Total).toBe(sin.Total);
+  });
+
+  it("uses the plan's own settlement days for anticipation (Getnet crédito 1 pago: 8 días hábiles)", () => {
+    expect(diasCorridosPeorCaso(2)).toBe(4);
+    expect(diasCorridosPeorCaso(8)).toBe(12);
+    const base = {
+      vat: 21,
+      costs: [{ id: "arancel", label: "Arancel", value: 2, vat: 21 }],
+      anticipation: { dailyRate: 0.5278, days: 4, settlementBusinessDays: 2 },
+    };
+    const [onePayment, sevenWithOverride] = calcularValorCuotasDesdeGateway(100000, {
+      ...base,
+      plans: [
+        { planKey: "1", label: "Crédito 1 pago", rate: 0, settlementBusinessDays: 8 },
+        { planKey: "7", label: "7 cuotas", rate: 15.54 },
+      ],
+    });
+    const [onePaymentWith12Days] = calcularValorCuotasDesdeGateway(100000, {
+      ...base,
+      anticipation: { dailyRate: 0.5278, days: 12 },
+      plans: [{ planKey: "1", label: "1 pago", rate: 0 }],
+    });
+    const [sevenGatewayDays] = calcularValorCuotasDesdeGateway(100000, {
+      ...base,
+      plans: [{ planKey: "7", label: "7 cuotas", rate: 15.54 }],
+    });
+    expect(onePayment.Total).toBe(onePaymentWith12Days.Total);
+    expect(sevenWithOverride.Total).toBe(sevenGatewayDays.Total);
   });
 
   it("returns empty when there are no plans", () => {

@@ -68,7 +68,7 @@ const DEFAULT_GATEWAYS: Record<string, unknown> = {
     // usado en catálogo y carrito. La calculadora cuenta los días reales: 2 días hábiles de plazo estándar + feriados.
     anticipation: { dailyRate: 0.5278, days: 4, settlementBusinessDays: 2 },
     plans: [
-      { planKey: "1", label: "Credito/Debito 1 cuota", rate: 0 },
+      { planKey: "1", label: "Crédito 1 pago", rate: 0, settlementBusinessDays: 8 },
       { planKey: "3-estandar", label: "3 cuotas Estandar", rate: 7.41 },
       { planKey: "3-mipyme", label: "3 cuotas MiPyME", rate: 7.36 },
       { planKey: "6-estandar", label: "6 cuotas Estandar", rate: 12.64 },

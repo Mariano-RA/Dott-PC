@@ -4,7 +4,7 @@
  */
 
 import type { CalculatorConfig, GatewayConfigCalc, GatewayCost } from "@/lib/api/calculator-types";
-import { anticipationRateWithVat, totalDeductionWithAnticipation } from "@/lib/gateway-deduction";
+import { anticipationForPlan, anticipationRateWithVat, totalDeductionWithAnticipation } from "@/lib/gateway-deduction";
 
 function toNum(x: unknown): number {
   if (typeof x === "number" && Number.isFinite(x)) return x;
@@ -70,10 +70,9 @@ export function buildPlansFromConfig(
     totalDeductionRateFn = (planRate: number) => (costsRate + planRate) * (1 + vatRate);
   }
 
-  const anticipationWithVat = anticipationRateWithVat(g.anticipation, vat);
-
   return g.plans.map((plan) => {
     const planRate = plan.rate / 100;
+    const anticipationWithVat = anticipationRateWithVat(anticipationForPlan(g.anticipation, plan), vat);
     const totalDeductionRate = totalDeductionWithAnticipation(
       totalDeductionRateFn(planRate),
       anticipationWithVat

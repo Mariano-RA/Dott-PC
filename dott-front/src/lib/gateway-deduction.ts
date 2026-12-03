@@ -1,4 +1,27 @@
-import type { GatewayAnticipation } from "@/lib/api/calculator-types";
+import type { GatewayAnticipation, GatewayPlan } from "@/lib/api/calculator-types";
+
+/**
+ * Días corridos en el peor caso (venta de jueves/viernes, sin feriados) hasta acreditar a
+ * `businessDays` días hábiles: cada 5 hábiles se suma un fin de semana. 2 → 4, 8 → 12.
+ * Igual que el back (precio-cuota.helper.ts).
+ */
+export function worstCaseCalendarDays(businessDays: number): number {
+  return businessDays + 2 * Math.ceil(businessDays / 5);
+}
+
+/**
+ * Anticipación para un plan: si el plan tiene plazo propio (p. ej. Getnet crédito en 1 pago, 8 días
+ * hábiles), reemplaza el de la pasarela y los días fijos pasan a ser el peor caso de ese plazo.
+ */
+export function anticipationForPlan(
+  anticipation: GatewayAnticipation | null | undefined,
+  plan: Pick<GatewayPlan, "settlementBusinessDays"> | null | undefined
+): GatewayAnticipation | undefined {
+  if (!anticipation) return undefined;
+  const businessDays = Number(plan?.settlementBusinessDays);
+  if (!Number.isInteger(businessDays) || businessDays <= 0) return anticipation;
+  return { ...anticipation, settlementBusinessDays: businessDays, days: worstCaseCalendarDays(businessDays) };
+}
 
 /** Tasa de anticipación con IVA (fracción), o 0 si no está definida o es inválida. */
 export function anticipationRateWithVat(

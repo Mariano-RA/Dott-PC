@@ -147,6 +147,8 @@ export type GatewayPlanRateLike = {
   planKey?: string;
   label?: string;
   rate?: number;
+  /** Plazo estándar propio del plan (días hábiles); reemplaza el de la pasarela. */
+  settlementBusinessDays?: number;
 };
 
 /**
@@ -158,7 +160,34 @@ export type GatewayAnticipationLike = {
   dailyRate?: number;
   days?: number;
   vat?: number;
+  settlementBusinessDays?: number;
 };
+
+/**
+ * Días corridos en el peor caso (venta de jueves/viernes, sin feriados) hasta acreditar a
+ * `businessDays` días hábiles: cada 5 hábiles se suma un fin de semana. 2 → 4, 8 → 12.
+ */
+export function diasCorridosPeorCaso(businessDays: number): number {
+  return businessDays + 2 * Math.ceil(businessDays / 5);
+}
+
+/**
+ * Anticipación para un plan: si el plan tiene plazo propio, reemplaza el de la pasarela y los días
+ * fijos (catálogo/carrito) pasan a ser el peor caso de ese plazo.
+ */
+export function anticipacionDelPlan(
+  anticipation: GatewayAnticipationLike | null | undefined,
+  plan: GatewayPlanRateLike | null | undefined
+): GatewayAnticipationLike | undefined {
+  if (!anticipation) return undefined;
+  const businessDays = Number(plan?.settlementBusinessDays);
+  if (!Number.isInteger(businessDays) || businessDays <= 0) return anticipation;
+  return {
+    ...anticipation,
+    settlementBusinessDays: businessDays,
+    days: diasCorridosPeorCaso(businessDays),
+  };
+}
 
 /** Config de pasarela (calculator-settings.gateways[key]). */
 export type GatewayConfigLike = {
@@ -219,8 +248,6 @@ export function calcularValorCuotasDesdeGateway(
   const hasCostsArray = costsArr.length > 0;
   const hasPerItemVat = hasCostsArray && costsArr.some((c) => c?.vat != null);
 
-  const anticipationWithVat = tasaAnticipacionConIva(gateway?.anticipation, gatewayVat);
-
   const grossDeductionRateFn = (planRate: number): number => {
     if (hasPerItemVat) {
       const costsDeduction = costsArr.reduce((s, c) => {
@@ -240,13 +267,17 @@ export function calcularValorCuotasDesdeGateway(
     return (costsRate + planRate) * (1 + vatRate);
   };
 
-  const totalDeductionRateFn = (planRate: number): number =>
-    deduccionTotalConAnticipacion(grossDeductionRateFn(planRate), anticipationWithVat);
-
   return plans.map((plan) => {
     const planKey = String(plan?.planKey ?? "");
     const planRate = (Number(plan?.rate) || 0) / 100;
-    const totalDeductionRate = totalDeductionRateFn(planRate);
+    const anticipationWithVat = tasaAnticipacionConIva(
+      anticipacionDelPlan(gateway?.anticipation, plan),
+      gatewayVat
+    );
+    const totalDeductionRate = deduccionTotalConAnticipacion(
+      grossDeductionRateFn(planRate),
+      anticipationWithVat
+    );
     const parsedInstallments = Number.parseInt(planKey, 10);
     const installments =
       Number.isFinite(parsedInstallments) && parsedInstallments > 0

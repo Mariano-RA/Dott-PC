@@ -62,7 +62,7 @@ function AdminPage() {
   const [fetchPricesProveedor, setFetchPricesProveedor] = useState("");
   const [fetchPricesLoading, setFetchPricesLoading] = useState(false);
 
-  type GatewayPlan = { planKey: string; label: string; rate: string };
+  type GatewayPlan = { planKey: string; label: string; rate: string; settlementBusinessDays?: string };
   type GatewayCost = { id: string; label: string; value: string; vat?: string };
   type GatewayAnticipation = { dailyRate: string; days: string; settlementBusinessDays?: string };
   type GatewayConfig = {
@@ -118,7 +118,7 @@ function AdminPage() {
     { planKey: "12", label: "12 cuotas", rate: "15" },
   ];
   const defaultPlansGetnet: GatewayPlan[] = [
-    { planKey: "1", label: "Credito/Debito 1 cuota", rate: "0" },
+    { planKey: "1", label: "Crédito 1 pago", rate: "0", settlementBusinessDays: "8" },
     { planKey: "3-estandar", label: "3 cuotas Estandar", rate: "7.41" },
     { planKey: "3-mipyme", label: "3 cuotas MiPyME", rate: "7.36" },
     { planKey: "6-estandar", label: "6 cuotas Estandar", rate: "12.64" },
@@ -158,6 +158,7 @@ function AdminPage() {
         planKey: String(p.planKey),
         label: typeof p.label === "string" ? p.label : String(p.planKey),
         rate: String(typeof p.rate === "number" ? p.rate : p.rate ?? "0"),
+        ...(p.settlementBusinessDays != null ? { settlementBusinessDays: String(p.settlementBusinessDays) } : {}),
       }));
   };
 
@@ -867,7 +868,7 @@ function AdminPage() {
         label: string;
         costs: { id: string; label: string; value: number; vat?: number }[];
         vat: number;
-        plans: { planKey: string; label: string; rate: number }[];
+        plans: { planKey: string; label: string; rate: number; settlementBusinessDays?: number }[];
         anticipation?: { dailyRate: number; days: number; settlementBusinessDays?: number };
       }
     > = {};
@@ -897,9 +898,28 @@ function AdminPage() {
         return;
       }
       const plans = (g.plans ?? []).filter((p) => String(p.planKey).trim());
-      const plansPayload = plans.map((p) => ({ planKey: p.planKey.trim(), label: (p.label || p.planKey).trim(), rate: toNum(p.rate) }));
+      const plansPayload = plans.map((p) => {
+        const settlementRaw = String(p.settlementBusinessDays ?? "").trim();
+        const settlementBusinessDays = settlementRaw ? toNum(settlementRaw) : 0;
+        return {
+          planKey: p.planKey.trim(),
+          label: (p.label || p.planKey).trim(),
+          rate: toNum(p.rate),
+          ...(settlementBusinessDays !== 0 ? { settlementBusinessDays } : {}),
+        };
+      });
       if (plansPayload.some((p) => !Number.isFinite(p.rate))) {
         setAlerta({ show: true, type: "error", message: `Pasarela "${key}": revisá que cada plan tenga una tasa numérica.` });
+        return;
+      }
+      if (
+        plansPayload.some(
+          (p) =>
+            p.settlementBusinessDays != null &&
+            (!Number.isInteger(p.settlementBusinessDays) || p.settlementBusinessDays < 0 || p.settlementBusinessDays > 30)
+        )
+      ) {
+        setAlerta({ show: true, type: "error", message: `Pasarela "${key}": la acreditación de cada plan tiene que ser un número entero de días hábiles (0 a 30).` });
         return;
       }
       let anticipationPayload: { dailyRate: number; days: number; settlementBusinessDays?: number } | undefined;
@@ -1531,9 +1551,12 @@ function AdminPage() {
                     </div>
 
                     <p className="mt-3 text-xs font-medium text-foreground">Planes de cuotas (tasa %)</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Acreditación del plan: días hábiles propios de ese plan (vacío = el de la pasarela). Ej. Getnet crédito en 1 pago: 8.
+                    </p>
                     <div className="mt-2 space-y-2">
                       {plans.map((plan, idx) => (
-                        <div key={gatewayKey + "-plan-" + idx} className="grid gap-2 rounded border border-border p-2 sm:grid-cols-4">
+                        <div key={gatewayKey + "-plan-" + idx} className="grid gap-2 rounded border border-border p-2 sm:grid-cols-5">
                           <Input
                             placeholder="Clave (ej: 3, planZ)"
                             value={plan.planKey}
@@ -1568,6 +1591,22 @@ function AdminPage() {
                                 const prevGw = prev.gateways[gatewayKey] ?? gw;
                                 const next = [...(prevGw.plans ?? [])];
                                 if (next[idx]) next[idx] = { ...next[idx], rate: event.target.value };
+                                return { ...prev, gateways: { ...prev.gateways, [gatewayKey]: { ...prevGw, plans: next } } };
+                              })
+                            }
+                          />
+                          <Input
+                            type="number"
+                            step="1"
+                            min="0"
+                            placeholder="Acreditación (días háb.)"
+                            title="Días hábiles de acreditación estándar de este plan. Vacío = el de la pasarela."
+                            value={plan.settlementBusinessDays ?? ""}
+                            onChange={(event) =>
+                              setCalculatorConfig((prev) => {
+                                const prevGw = prev.gateways[gatewayKey] ?? gw;
+                                const next = [...(prevGw.plans ?? [])];
+                                if (next[idx]) next[idx] = { ...next[idx], settlementBusinessDays: event.target.value };
                                 return { ...prev, gateways: { ...prev.gateways, [gatewayKey]: { ...prevGw, plans: next } } };
                               })
                             }

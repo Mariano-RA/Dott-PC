@@ -9,6 +9,7 @@ import type {
   CalculatorRates,
 } from "@/lib/api/calculator-types";
 import {
+  anticipationForPlan,
   anticipationForSaleDate,
   anticipationRateWithVat,
   fromIsoDate,
@@ -196,7 +197,7 @@ export function useCalculatorLogic() {
     // Anticipación: tasa diaria × días, sobre el neto que queda tras los costos anteriores.
     // Con plazo en días hábiles, los días salen de la fecha de venta; si no, se usan los fijos.
     const { anticipation, settlement } = anticipationForSaleDate(
-      g?.anticipation,
+      anticipationForPlan(g?.anticipation, plan),
       fromIsoDate(saleDateInput) ?? new Date(),
       effectiveConfig.holidays ?? []
     );
