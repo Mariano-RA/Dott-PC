@@ -81,6 +81,13 @@ jobs:
             echo "EDGE_TAG=" >> $GITHUB_ENV
           fi
 
+          # 'latest' en todo lo que publica (push a main, tags y corridas manuales), igual que python
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "LATEST_TAG=${REPO}:latest" >> $GITHUB_ENV
+          else
+            echo "LATEST_TAG=" >> $GITHUB_ENV
+          fi
+
           # Si es un tag (vX.Y.Z), usarlo como tag semántico
           if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
             VERSION="${{ github.ref_name }}"       # ej: v1.2.3
@@ -121,6 +128,7 @@ jobs:
             ${{ env.SHA_TAG }}
             ${{ env.EDGE_TAG }}
             ${{ env.SEMVER_TAG }}
+            ${{ env.LATEST_TAG }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=${{ matrix.cache_scope }}
           cache-to: type=gha,scope=${{ matrix.cache_scope }},mode=max
