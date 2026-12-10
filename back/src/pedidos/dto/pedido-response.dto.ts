@@ -44,3 +44,36 @@ export interface PedidoDetalle {
   items: PedidoItemResponse[];
   historial: HistorialItemResponse[];
 }
+
+/** `PedidoAdminResumen` de C10: el resumen con el nombre del cliente ("" si no lo cargó). */
+export interface PedidoAdminResumen extends PedidoResumen {
+  clienteNombre: string;
+  clienteApellido: string;
+}
+
+/** Respuesta paginada de C10. */
+export interface ListadoPedidosAdmin {
+  items: PedidoAdminResumen[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
+/** Fila de historial en la vista de admin: suma los campos de auditoría (D14). */
+export interface HistorialItemAdmin extends HistorialItemResponse {
+  estadoAnterior: EstadoPedido | null;
+  usuarioSub: string;
+}
+
+export interface ClientePedidoAdmin {
+  nombre: string;
+  apellido: string;
+  telefono: string;
+  sub: string;
+}
+
+/** Respuesta de C11 y C12. */
+export interface PedidoAdminDetalle extends Omit<PedidoDetalle, "historial"> {
+  cliente: ClientePedidoAdmin;
+  historial: HistorialItemAdmin[];
+}

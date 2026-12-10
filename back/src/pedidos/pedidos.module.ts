@@ -5,6 +5,7 @@ import { ProductosModule } from "../productos/producto.module";
 import { Pedido } from "./entities/pedido.entity";
 import { PedidoItem } from "./entities/pedido-item.entity";
 import { PedidoHistorial } from "./entities/pedido-historial.entity";
+import { PedidosAdminController } from "./pedidos-admin.controller";
 import { PedidosController } from "./pedidos.controller";
 import { PedidosService } from "./pedidos.service";
 
@@ -15,7 +16,7 @@ import { PedidosService } from "./pedidos.service";
     ProductosModule,
     ClientesModule,
   ],
-  controllers: [PedidosController],
+  controllers: [PedidosController, PedidosAdminController],
   providers: [PedidosService],
 })
 export class PedidosModule {}
