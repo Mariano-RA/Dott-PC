@@ -1,4 +1,4 @@
-import { EstadoPedido, ModalidadEntrega } from "./entities/pedido.entity";
+import { EstadoPedido, ModalidadEntrega } from "./entities/pedido.constants";
 
 /**
  * Transiciones permitidas por D3. `ENTREGADO` y `CANCELADO` no tienen salida: son finales.

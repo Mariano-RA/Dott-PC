@@ -3,7 +3,7 @@ import {
   EstadoPedido,
   MODALIDADES_ENTREGA,
   ModalidadEntrega,
-} from "./entities/pedido.entity";
+} from "./entities/pedido.constants";
 import { motivoTransicionInvalida } from "./transiciones-estado";
 
 /**
