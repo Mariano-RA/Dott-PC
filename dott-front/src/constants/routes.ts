@@ -52,6 +52,19 @@ export const api = {
       masterTree: path("/api/nest/categories/sql/master-tree"),
       masterFlat: path("/api/nest/categories/sql/master-flat"),
     },
+    /** Mi cuenta: perfil y direcciones del cliente (CONTRATO C1-C6). */
+    cliente: {
+      perfil: path("/api/nest/cliente/perfil"),
+      direcciones: path("/api/nest/cliente/direcciones"),
+    },
+    /** Pedidos del cliente (CONTRATO C7-C9). */
+    pedidos: path("/api/nest/pedidos"),
+    /** Pedidos de todos los clientes, solo administración (CONTRATO C10-C12). */
+    adminPedidos: path("/api/nest/admin/pedidos"),
+  },
+  /** Endpoints propios del front (no proxeados al back de Nest). */
+  cuenta: {
+    cambiarPassword: path("/api/cuenta/cambiar-password"),
   },
   /** Rutas de Auth0 (SDK v4, montadas por middleware; sin prefijo /api) */
   auth: {
