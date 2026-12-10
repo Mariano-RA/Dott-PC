@@ -36,7 +36,8 @@ export class AuthorizationGuard implements CanActivate {
       // Bypass solo para desarrollo explícito
       (request as any).auth = {
         payload: {
-          permissions: ["create:tablas"],
+          sub: "local-dev",
+          permissions: ["create:tablas", "manage:pedidos"],
         },
       };
       return true;

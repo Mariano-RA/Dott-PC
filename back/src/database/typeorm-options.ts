@@ -12,6 +12,8 @@ import { MasterCategory } from "../categories/entities/master-category.entity";
 import { CategoryProvider } from "../categories/entities/category-provider.entity";
 import { ProviderCategoryMapping } from "../categories/entities/provider-category-mapping.entity";
 import { EventLog } from "../shared/entities/event-log.entity";
+import { Cliente } from "../clientes/entities/cliente.entity";
+import { Direccion } from "../clientes/entities/direccion.entity";
 
 export const ENTITIES = [
   Dolar,
@@ -26,6 +28,8 @@ export const ENTITIES = [
   CategoryProvider,
   ProviderCategoryMapping,
   EventLog,
+  Cliente,
+  Direccion,
 ];
 
 /**
