@@ -61,8 +61,36 @@ function ListaItems({ items }) {
   return (
     <div className="space-y-3">
       <h2>Ítems</h2>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[36rem] border-collapse text-sm">
+
+      {/* D3: a 360 px cada ítem es una tarjeta apilada con los mismos datos; desde md: vuelve la tabla. */}
+      <ul className="space-y-3 md:hidden">
+        {lista.map((item, index) => (
+          <li
+            key={`${item.productoId}-${index}`}
+            className="rounded-md border border-border p-3"
+          >
+            <p className="break-words text-sm font-medium text-foreground">{item.producto}</p>
+            <p className="break-words text-sm text-muted-foreground">{item.proveedor}</p>
+            <dl className="mt-2 space-y-1 text-sm">
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Cantidad</dt>
+                <dd className="text-foreground">{item.cantidad}</dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Precio unitario</dt>
+                <dd className="text-foreground">{formatearMoneda(item.precioUnitario)}</dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Subtotal</dt>
+                <dd className="font-medium text-foreground">{formatearMoneda(item.subtotal)}</dd>
+              </div>
+            </dl>
+          </li>
+        ))}
+      </ul>
+
+      <div className="hidden md:block">
+        <table className="w-full border-collapse text-sm">
           <thead>
             <tr className="border-b border-border text-left text-muted-foreground">
               <th className="py-2 pr-3 font-medium">Producto</th>
