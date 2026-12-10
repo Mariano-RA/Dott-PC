@@ -18,7 +18,7 @@ import { Trim } from "../../clientes/dto/trim.transform";
 import {
   MODALIDADES_ENTREGA,
   ModalidadEntrega,
-} from "../entities/pedido.entity";
+} from "../entities/pedido.constants";
 
 export const MIN_CANTIDAD_POR_ITEM = 1;
 export const MAX_CANTIDAD_POR_ITEM = 99;

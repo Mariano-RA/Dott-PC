@@ -4,11 +4,8 @@ import { getDataSourceToken, getRepositoryToken } from "@nestjs/typeorm";
 import { ClientesService } from "../clientes/clientes.service";
 import { PerfilResponse } from "../clientes/dto/perfil.dto";
 import { ProductosService } from "../productos/producto.service";
-import {
-  EstadoPedido,
-  ModalidadEntrega,
-  Pedido,
-} from "./entities/pedido.entity";
+import { Pedido } from "./entities/pedido.entity";
+import { EstadoPedido, ModalidadEntrega } from "./entities/pedido.constants";
 import { PedidoItem } from "./entities/pedido-item.entity";
 import { PedidoHistorial } from "./entities/pedido-historial.entity";
 import { PedidosService } from "./pedidos.service";

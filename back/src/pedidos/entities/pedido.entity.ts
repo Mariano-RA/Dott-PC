@@ -7,23 +7,13 @@ import {
 } from "typeorm";
 import { PedidoItem } from "./pedido-item.entity";
 import { PedidoHistorial } from "./pedido-historial.entity";
-
-/** Estados del pedido (D3). El orden no implica transiciones: esas las valida el servicio. */
-export const ESTADOS_PEDIDO = [
-  "PENDIENTE",
-  "CONFIRMADO",
-  "EN_PREPARACION",
-  "ENVIADO",
-  "LISTO_PARA_RETIRAR",
-  "ENTREGADO",
-  "CANCELADO",
-] as const;
-export type EstadoPedido = (typeof ESTADOS_PEDIDO)[number];
-export const ESTADO_INICIAL: EstadoPedido = "PENDIENTE";
-
-/** Modalidad de entrega (D4). */
-export const MODALIDADES_ENTREGA = ["ENVIO", "RETIRO"] as const;
-export type ModalidadEntrega = (typeof MODALIDADES_ENTREGA)[number];
+import {
+  ESTADOS_PEDIDO,
+  ESTADO_INICIAL,
+  EstadoPedido,
+  MODALIDADES_ENTREGA,
+  ModalidadEntrega,
+} from "./pedido.constants";
 
 /** Copia de la dirección al momento del pedido (D5, C9 `DireccionEnvio`). */
 export interface DireccionEnvio {

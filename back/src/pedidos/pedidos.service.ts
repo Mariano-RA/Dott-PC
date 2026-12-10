@@ -25,11 +25,8 @@ import {
   PedidoResumen,
 } from "./dto/pedido-response.dto";
 import { motivoTransicionInvalida } from "./transiciones-estado";
-import {
-  DireccionEnvio,
-  ESTADO_INICIAL,
-  Pedido,
-} from "./entities/pedido.entity";
+import { DireccionEnvio, Pedido } from "./entities/pedido.entity";
+import { ESTADO_INICIAL } from "./entities/pedido.constants";
 import { PedidoItem } from "./entities/pedido-item.entity";
 import { PedidoHistorial } from "./entities/pedido-historial.entity";
 

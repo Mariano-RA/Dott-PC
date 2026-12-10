@@ -9,7 +9,7 @@ import {
   Min,
 } from "class-validator";
 import { Trim } from "../../clientes/dto/trim.transform";
-import { ESTADOS_PEDIDO, EstadoPedido } from "../entities/pedido.entity";
+import { ESTADOS_PEDIDO, EstadoPedido } from "../entities/pedido.constants";
 
 export const PAGINA_POR_DEFECTO = 1;
 export const LIMITE_POR_DEFECTO = 20;
