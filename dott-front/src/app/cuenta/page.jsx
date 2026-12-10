@@ -9,6 +9,7 @@ import { api } from "@/constants/routes";
 
 import DatosPersonalesTab from "@/app/components/cuenta/DatosPersonalesTab";
 import DireccionesTab from "@/app/components/cuenta/DireccionesTab";
+import PedidosTab from "@/app/components/cuenta/PedidosTab";
 import ConfiguracionTab from "@/app/components/cuenta/ConfiguracionTab";
 
 const IS_LOCAL_AUTH_BYPASS = process.env.NEXT_PUBLIC_LOCAL_DEV_AUTH_BYPASS === "true";
@@ -94,14 +95,7 @@ function CuentaContenido() {
 
         {seccionActiva === "datos" ? <DatosPersonalesTab /> : null}
         {seccionActiva === "direcciones" ? <DireccionesTab /> : null}
-        {seccionActiva === "pedidos" ? (
-          // T4b: reemplazar por <PedidosTab /> (lista, detalle y línea de tiempo).
-          <Card>
-            <CardContent className="py-6">
-              <p className="text-sm text-muted-foreground">Acá vas a ver tus pedidos.</p>
-            </CardContent>
-          </Card>
-        ) : null}
+        {seccionActiva === "pedidos" ? <PedidosTab /> : null}
         {seccionActiva === "configuracion" ? <ConfiguracionTab /> : null}
       </div>
     </div>
