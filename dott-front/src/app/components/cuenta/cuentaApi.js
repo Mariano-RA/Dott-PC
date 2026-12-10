@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Acceso a los endpoints de "Mi cuenta" (CONTRATO C1-C6 y D8).
+ * Acceso a los endpoints de "Mi cuenta" (CONTRATO C1-C6, C8-C9 y D8).
  * Las llamadas van a los proxies de Next, que son los que agregan el token de la sesión.
  */
 
@@ -177,4 +177,65 @@ export async function pedirCambioPassword() {
     method: "POST",
     timeoutMs: TIMEOUT_MS,
   });
+}
+
+/** Estados del pedido (D3/C9): etiqueta visible y variante de `Badge`. */
+export const ESTADOS_PEDIDO = {
+  PENDIENTE: { label: "Pendiente", variant: "warning" },
+  CONFIRMADO: { label: "Confirmado", variant: "neutral" },
+  EN_PREPARACION: { label: "En preparación", variant: "neutral" },
+  ENVIADO: { label: "Enviado", variant: "neutral" },
+  LISTO_PARA_RETIRAR: { label: "Listo para retirar", variant: "success" },
+  ENTREGADO: { label: "Entregado", variant: "success" },
+  CANCELADO: { label: "Cancelado", variant: "danger" },
+};
+
+export function etiquetaEstado(estado) {
+  return ESTADOS_PEDIDO[estado]?.label ?? estado ?? "";
+}
+
+export function varianteEstado(estado) {
+  return ESTADOS_PEDIDO[estado]?.variant ?? "neutral";
+}
+
+/** D4: modalidad de entrega del pedido. */
+export function etiquetaModalidad(modalidad) {
+  return modalidad === "RETIRO" ? "Retiro" : "Envío";
+}
+
+const formateadorMoneda = new Intl.NumberFormat("es-AR", {
+  style: "currency",
+  currency: "ARS",
+  maximumFractionDigits: 0,
+});
+
+/** D6: montos enteros en ARS. */
+export function formatearMoneda(monto) {
+  const valor = Number(monto);
+  return Number.isFinite(valor) ? formateadorMoneda.format(valor) : "";
+}
+
+/** D6: las fechas viajan en ISO 8601 UTC. */
+export function formatearFecha(iso) {
+  if (!iso) return "";
+  const fecha = new Date(iso);
+  if (Number.isNaN(fecha.getTime())) return "";
+  return fecha.toLocaleString("es-AR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+/** C8: pedidos del cliente autenticado, más nuevos primero. */
+export async function fetchPedidos() {
+  const pedidos = await fetchJson(api.nest.pedidos, { timeoutMs: TIMEOUT_MS });
+  return Array.isArray(pedidos) ? pedidos : [];
+}
+
+/** C9: detalle de un pedido del cliente. Un pedido ajeno responde 404 (D10). */
+export async function fetchPedido(id) {
+  return fetchJson(`${api.nest.pedidos}/${encodeURIComponent(id)}`, { timeoutMs: TIMEOUT_MS });
 }
