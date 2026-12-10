@@ -55,7 +55,7 @@ export async function getAccessTokenForWrite(request) {
 
     const { token } = await auth0.getAccessToken(request, cookieJar, {
       ...(apiAudience ? { audience: apiAudience } : {}),
-      scope: "create:tablas offline_access",
+      scope: "create:tablas manage:pedidos offline_access",
     });
 
     const jarCookies =

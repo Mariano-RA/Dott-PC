@@ -24,6 +24,14 @@ export default function Cart({ action, handleCloseCart }: CartProps) {
     setClientName,
     clientWsp,
     setClientWsp,
+    modalidad,
+    setModalidad,
+    direcciones,
+    direccionId,
+    setDireccionId,
+    sending,
+    isAuthenticated,
+    isLoadingUser,
     alerta,
     handleCloseAlert,
     handlePresupuesto,
@@ -194,12 +202,81 @@ export default function Cart({ action, handleCloseCart }: CartProps) {
                           </div>
                         </div>
 
+                        <div className="mt-4 space-y-2">
+                          <p className="text-sm font-medium text-neutral-800">Entrega</p>
+                          <div className="grid grid-cols-2 gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setModalidad("RETIRO")}
+                              aria-pressed={modalidad === "RETIRO"}
+                              className={
+                                modalidad === "RETIRO"
+                                  ? "rounded-md border border-red-950 bg-red-50 px-3 py-2 text-sm font-medium text-red-950"
+                                  : "rounded-md border border-neutral-300 px-3 py-2 text-sm font-medium text-neutral-700 hover:border-red-300"
+                              }
+                            >
+                              Retiro en el local
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setModalidad("ENVIO")}
+                              aria-pressed={modalidad === "ENVIO"}
+                              className={
+                                modalidad === "ENVIO"
+                                  ? "rounded-md border border-red-950 bg-red-50 px-3 py-2 text-sm font-medium text-red-950"
+                                  : "rounded-md border border-neutral-300 px-3 py-2 text-sm font-medium text-neutral-700 hover:border-red-300"
+                              }
+                            >
+                              Envío a domicilio
+                            </button>
+                          </div>
+
+                          {modalidad === "ENVIO" ? (
+                            direcciones.length > 0 ? (
+                              <select
+                                aria-label="Dirección de envío"
+                                className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm text-red-950 focus:outline-none focus:ring-2 focus:ring-red-600 focus:ring-offset-2"
+                                value={direccionId ?? ""}
+                                onChange={(e) =>
+                                  setDireccionId(e.target.value ? Number(e.target.value) : null)
+                                }
+                              >
+                                <option value="">Elegí una dirección</option>
+                                {direcciones.map((direccion) => (
+                                  <option key={direccion.id} value={direccion.id}>
+                                    {direccion.alias} — {direccion.calle} {direccion.numero},{" "}
+                                    {direccion.ciudad}
+                                  </option>
+                                ))}
+                              </select>
+                            ) : (
+                              <p className="text-xs text-neutral-600">
+                                No tenés direcciones cargadas.{" "}
+                                <a
+                                  href="/cuenta?tab=direcciones"
+                                  className="font-medium text-red-700 hover:text-red-600"
+                                >
+                                  Agregá una en Mi cuenta
+                                </a>{" "}
+                                o elegí Retiro.
+                              </p>
+                            )
+                          ) : null}
+                        </div>
+
+                        {!isLoadingUser && !isAuthenticated ? (
+                          <p className="mt-3 text-xs text-neutral-600">
+                            Para confirmar el pedido tenés que iniciar sesión; tu carrito se conserva.
+                          </p>
+                        ) : null}
+
                         <button
                           type="button"
-                          className="mt-4 flex w-full items-center justify-center rounded-md border border-transparent bg-red-950 px-6 py-3 text-base font-medium text-white shadow-sm hover:bg-red-900"
+                          disabled={sending}
+                          className="mt-4 flex w-full items-center justify-center rounded-md border border-transparent bg-red-950 px-6 py-3 text-base font-medium text-white shadow-sm hover:bg-red-900 disabled:cursor-not-allowed disabled:opacity-60"
                           onClick={handlePresupuesto}
                         >
-                          Enviar pedido
+                          {sending ? "Creando pedido…" : "Enviar pedido"}
                         </button>
                         <div className="mt-3 flex justify-center text-center text-sm text-neutral-600">
                           <p>

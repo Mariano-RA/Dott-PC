@@ -82,6 +82,19 @@ export const User = () => {
           <Menu.Item>
             {({ active }) => (
               <a
+                href="/cuenta"
+                className={classNames(
+                  active ? "bg-gray-100" : "",
+                  "block px-4 py-2 text-sm text-red-700"
+                )}
+              >
+                Mi cuenta
+              </a>
+            )}
+          </Menu.Item>
+          <Menu.Item>
+            {({ active }) => (
+              <a
                 href={api.auth.logout}
                 className={classNames(
                   active ? "bg-gray-100" : "",

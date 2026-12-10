@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Alert from "../components/Alert";
 import { Badge, Button, Card, CardContent, Input } from "@/components/ui";
@@ -1132,6 +1133,12 @@ function AdminPage() {
                 {tab.label}
               </button>
             ))}
+            <Link
+              href="/admin/pedidos"
+              className="border-b-2 border-transparent px-4 py-3 text-sm font-medium text-muted-foreground hover:border-red-200 hover:text-red-900"
+            >
+              Pedidos
+            </Link>
           </nav>
         </div>
 

@@ -36,7 +36,7 @@ export const auth0 = new Auth0Client({
   appBaseUrl: resolveAppBaseUrl(),
   authorizationParameters: {
     ...(audience ? { audience } : {}),
-    scope: "openid email profile offline_access create:tablas",
+    scope: "openid email profile offline_access create:tablas manage:pedidos",
     prompt: "login",
   },
 });

@@ -15,6 +15,8 @@ import { ScheduleModule } from "@nestjs/schedule";
 import { SharedModule } from "./shared/shared.module";
 import { AdminModule } from "./admin/admin.module";
 import { AgentModule } from "./agent/agent.module";
+import { ClientesModule } from "./clientes/clientes.module";
+import { PedidosModule } from "./pedidos/pedidos.module";
 
 const isProd = (process.env.NODE_ENV || "").toLowerCase() === "production";
 
@@ -55,6 +57,8 @@ const isProd = (process.env.NODE_ENV || "").toLowerCase() === "production";
     ImagenesModule,
     AdminModule,
     AgentModule,
+    ClientesModule,
+    PedidosModule,
   ],
   controllers: [AppController],
   providers: [AppService],
