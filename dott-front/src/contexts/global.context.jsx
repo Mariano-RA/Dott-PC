@@ -35,6 +35,11 @@ function reducer(state, action) {
           (item) => item.id !== action.payload
         ),
       };
+    case "clear_cart":
+      return {
+        ...state,
+        productCart: [],
+      };
     case "update_cart":
       return {
         ...state,
@@ -126,12 +131,16 @@ export const ContextProvider = ({ children }) => {
   const removeCart = (itemId) => {
     dispatch({ type: "remove_cart", payload: itemId });
   };
+  /** Vacía el carrito de una vez (CA-9: al crear un pedido). */
+  const clearCart = () => {
+    dispatch({ type: "clear_cart" });
+  };
   const updateCart = (itemId, quantity) => {
     dispatch({ type: 'update_cart', payload: { id: itemId, quantity: quantity } });
   };
 
   const value = useMemo(() => {
-    return { state, dispatch, addCart, removeCart, updateCart };
+    return { state, dispatch, addCart, removeCart, clearCart, updateCart };
   }, [state]);
 
   return (
