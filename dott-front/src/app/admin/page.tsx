@@ -1096,7 +1096,7 @@ function AdminPage() {
   return (
     <div className="container-page py-8 md:py-10">
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <Badge variant="danger">Admin</Badge>
           <h1>Gestión de tablas y tasas</h1>
         </div>
@@ -1110,7 +1110,7 @@ function AdminPage() {
         ) : null}
 
         <div className="border-b border-border">
-          <nav className="-mb-px flex gap-1" aria-label="Pestañas">
+          <nav className="-mb-px flex gap-1 overflow-x-auto" aria-label="Pestañas">
             {(
               [
                 { id: "proveedores" as const, label: "Proveedores y listados" },
@@ -1126,8 +1126,8 @@ function AdminPage() {
                 onClick={() => setActiveTab(tab.id)}
                 className={
                   activeTab === tab.id
-                    ? "border-b-2 border-red-950 px-4 py-3 text-sm font-medium text-red-950"
-                    : "border-b-2 border-transparent px-4 py-3 text-sm font-medium text-muted-foreground hover:border-red-200 hover:text-red-900"
+                    ? "shrink-0 whitespace-nowrap border-b-2 border-red-950 px-4 py-3 text-sm font-medium text-red-950"
+                    : "shrink-0 whitespace-nowrap border-b-2 border-transparent px-4 py-3 text-sm font-medium text-muted-foreground hover:border-red-200 hover:text-red-900"
                 }
               >
                 {tab.label}
@@ -1135,7 +1135,7 @@ function AdminPage() {
             ))}
             <Link
               href="/admin/pedidos"
-              className="border-b-2 border-transparent px-4 py-3 text-sm font-medium text-muted-foreground hover:border-red-200 hover:text-red-900"
+              className="shrink-0 whitespace-nowrap border-b-2 border-transparent px-4 py-3 text-sm font-medium text-muted-foreground hover:border-red-200 hover:text-red-900"
             >
               Pedidos
             </Link>
@@ -1182,9 +1182,9 @@ function AdminPage() {
                   return (
                     <li
                       key={item.id}
-                      className="flex items-center justify-between gap-3 px-3 py-2.5"
+                      className="flex flex-col gap-2 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
                     >
-                      <div className="flex min-w-0 items-center gap-2">
+                      <div className="flex min-w-0 flex-wrap items-center gap-2">
                         <span className="truncate font-medium">{capitalizeLabel(item.nombre)}</span>
                         <Badge variant={activo ? "success" : "neutral"}>
                           {activo ? "Activo" : "Inactivo"}
@@ -1199,6 +1199,7 @@ function AdminPage() {
                       <Button
                         type="button"
                         variant="secondary"
+                        className="w-full sm:w-auto"
                         loading={busy}
                         onClick={() =>
                           handleToggleProveedorActivo(item.id, !activo, String(item.nombre || ""))
@@ -1302,9 +1303,9 @@ function AdminPage() {
         {activeTab === "calculadora" && (
         <Card>
           <CardContent className="space-y-4 px-4 py-5 md:px-6">
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <h3>Parámetros de calculadora por pasarela</h3>
-              <Button variant="red" loading={savingCalculatorConfig} onClick={handleSaveCalculatorConfig}>
+              <Button className="w-full sm:w-auto" variant="red" loading={savingCalculatorConfig} onClick={handleSaveCalculatorConfig}>
                 Guardar parámetros
               </Button>
             </div>
@@ -1329,13 +1330,13 @@ function AdminPage() {
               </label>
               <div className="space-y-1">
                 <span className="text-sm font-medium text-foreground">Nueva pasarela</span>
-                <div className="flex gap-2">
+                <div className="flex flex-col gap-2 sm:flex-row">
                   <Input
                     placeholder="Nombre (ej: Naranja X)"
                     value={newGatewayName}
                     onChange={(event) => setNewGatewayName(event.target.value)}
                   />
-                  <Button type="button" variant="secondary" loading={mutatingGateway} onClick={handleCreateGateway}>
+                  <Button className="w-full sm:w-auto" type="button" variant="secondary" loading={mutatingGateway} onClick={handleCreateGateway}>
                     Agregar
                   </Button>
                 </div>
@@ -1350,8 +1351,8 @@ function AdminPage() {
                     onClick={() => setCalculatorGatewayTab(tabId)}
                     className={
                       calculatorGatewayTab === tabId
-                        ? "border-b-2 border-red-950 px-3 py-2 text-sm font-medium text-red-950"
-                        : "border-b-2 border-transparent px-3 py-2 text-sm font-medium text-muted-foreground hover:border-red-200 hover:text-red-900"
+                        ? "border-b-2 border-red-950 px-3 py-2.5 text-sm font-medium text-red-950 sm:py-2"
+                        : "border-b-2 border-transparent px-3 py-2.5 text-sm font-medium text-muted-foreground hover:border-red-200 hover:text-red-900 sm:py-2"
                     }
                   >
                     {knownGatewayLabel(tabId, calculatorConfig.gateways[tabId]?.label)}
@@ -1378,6 +1379,7 @@ function AdminPage() {
                         type="button"
                         variant="secondary"
                         size="sm"
+                        className="h-10 sm:h-8"
                         loading={mutatingGateway}
                         onClick={() => handleDeleteGateway(gatewayKey)}
                       >
@@ -1460,6 +1462,7 @@ function AdminPage() {
                             type="button"
                             variant="secondary"
                             size="sm"
+                            className="h-10 sm:h-8"
                             onClick={() =>
                               setCalculatorConfig((prev) => {
                                 const prevGw = prev.gateways[gatewayKey] ?? gw;
@@ -1476,6 +1479,7 @@ function AdminPage() {
                         type="button"
                         variant="secondary"
                         size="sm"
+                        className="h-10 sm:h-8"
                         onClick={() =>
                           setCalculatorConfig((prev) => {
                             const prevGw = prev.gateways[gatewayKey] ?? gw;
@@ -1622,6 +1626,7 @@ function AdminPage() {
                             type="button"
                             variant="secondary"
                             size="sm"
+                            className="h-10 sm:h-8"
                             onClick={() =>
                               setCalculatorConfig((prev) => {
                                 const prevGw = prev.gateways[gatewayKey] ?? gw;
@@ -1638,6 +1643,7 @@ function AdminPage() {
                         type="button"
                         variant="secondary"
                         size="sm"
+                        className="h-10 sm:h-8"
                         onClick={() =>
                           setCalculatorConfig((prev) => {
                             const prevGw = prev.gateways[gatewayKey] ?? gw;
@@ -1661,9 +1667,9 @@ function AdminPage() {
           <>
         <Card>
           <CardContent className="space-y-4 px-4 py-5 md:px-6">
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <h3>Valor del dólar por proveedor</h3>
-              <Button variant="red" onClick={saveAllDolar}>Guardar todos</Button>
+              <Button className="w-full sm:w-auto" variant="red" onClick={saveAllDolar}>Guardar todos</Button>
             </div>
             <div className="space-y-3">
               {dolarRows.map((row) => (
@@ -1685,7 +1691,7 @@ function AdminPage() {
                   />
                   <p className="text-sm text-muted-foreground">{statusPill(statusByProveedor[row.proveedor] || "idle")}</p>
                   <div className="md:col-span-2 flex justify-end">
-                    <Button variant="red" size="sm" onClick={() => saveDolarRow(row.proveedor)}>
+                    <Button variant="red" size="sm" className="h-10 sm:h-8" onClick={() => saveDolarRow(row.proveedor)}>
                       Guardar proveedor
                     </Button>
                   </div>
@@ -1732,6 +1738,7 @@ function AdminPage() {
                         type="button"
                         variant="red"
                         size="sm"
+                        className="h-10 sm:h-8"
                         onClick={handleAddMappingsBulk}
                         loading={addingBulk}
                       >
@@ -1741,6 +1748,7 @@ function AdminPage() {
                         type="button"
                         variant="secondary"
                         size="sm"
+                        className="h-10 sm:h-8"
                         onClick={handleDiscardNewBulk}
                         loading={discardingBulk}
                       >
@@ -1752,6 +1760,7 @@ function AdminPage() {
                     type="button"
                     variant="secondary"
                     size="sm"
+                    className="h-10 sm:h-8"
                     onClick={fetchCategoriesNew}
                     loading={categoriesNewLoading}
                   >
@@ -1761,6 +1770,7 @@ function AdminPage() {
                     type="button"
                     variant="secondary"
                     size="sm"
+                    className="h-10 sm:h-8"
                     onClick={handleExportDictionary}
                     loading={dictionaryExportLoading}
                   >
@@ -1811,7 +1821,7 @@ function AdminPage() {
                                     type="checkbox"
                                     checked={isSelected}
                                     onChange={() => toggleCategorySelection(key)}
-                                    className="h-4 w-4 rounded border-input"
+                                    className="h-5 w-5 rounded border-input sm:h-4 sm:w-4"
                                     aria-label={`Seleccionar ${group.categoriaRaw}`}
                                   />
                                 </div>
@@ -1856,6 +1866,7 @@ function AdminPage() {
                                     type="button"
                                     variant="red"
                                     size="sm"
+                                    className="h-10 sm:h-8"
                                     onClick={() => handleAddMapping(proveedor, group.categoriaRaw, normalizada)}
                                     loading={isAdding}
                                   >
@@ -1865,6 +1876,7 @@ function AdminPage() {
                                     type="button"
                                     variant="secondary"
                                     size="sm"
+                                    className="h-10 sm:h-8"
                                     onClick={() => handleDiscardNew(proveedor, group.categoriaRaw)}
                                     loading={isDiscarding}
                                   >
