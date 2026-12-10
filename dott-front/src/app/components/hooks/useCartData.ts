@@ -1,6 +1,8 @@
 "use client";
 
 import { useContext, useEffect, useMemo, useState } from "react";
+import { useUser } from "@auth0/nextjs-auth0";
+
 import { ContextGlobal } from "@/contexts/global.context";
 import { fetchCalculatorConfig } from "@/lib/api";
 import { fetchQuotePlans } from "@/lib/api/quote";
@@ -11,6 +13,9 @@ import {
 } from "@/lib/cart-plans";
 import { fetchDolarValue } from "@/lib/api/dolar";
 import type { CartItem } from "@/lib/cart-types";
+import { api } from "@/constants/routes";
+import { fetchJson } from "@/lib/http/fetchJson";
+import { fetchDirecciones } from "@/app/components/cuenta/cuentaApi";
 
 export type AlertState = {
   show: boolean;
@@ -18,16 +23,45 @@ export type AlertState = {
   type: "error" | "success";
 };
 
+export type ModalidadEntrega = "ENVIO" | "RETIRO";
+
+type Direccion = {
+  id: number;
+  alias: string;
+  calle: string;
+  numero: string;
+  pisoDepto?: string | null;
+  ciudad: string;
+  provincia: string;
+  codigoPostal: string;
+  observaciones?: string | null;
+  esPrincipal?: boolean;
+};
+
 const FORMSPREE_ENDPOINT = "https://formspree.io/f/xqagravw";
 
-type CartContextValue = { state: { productCart: CartItem[]; categorys: unknown[] } };
+const IS_LOCAL_AUTH_BYPASS = process.env.NEXT_PUBLIC_LOCAL_DEV_AUTH_BYPASS === "true";
+
+type CartContextValue = {
+  state: { productCart: CartItem[]; categorys: unknown[] };
+  clearCart?: () => void;
+};
+
 export function useCartData(open: boolean) {
   const ctx = useContext(ContextGlobal) as CartContextValue | undefined;
   const state = ctx?.state ?? { productCart: [], categorys: [] };
+  const clearCart = ctx?.clearCart;
+
+  const { user, isLoading: isLoadingUser } = useUser();
+
   const [displayPlans, setDisplayPlans] = useState<DisplayPlan[]>([]);
   const [valorDolar, setValorDolar] = useState(0);
   const [clientName, setClientName] = useState("");
   const [clientWsp, setClientWsp] = useState("");
+  const [modalidad, setModalidad] = useState<ModalidadEntrega>("ENVIO");
+  const [direcciones, setDirecciones] = useState<Direccion[]>([]);
+  const [direccionId, setDireccionId] = useState<number | null>(null);
+  const [sending, setSending] = useState(false);
   const [alerta, setAlerta] = useState<AlertState>({
     show: false,
     message: "",
@@ -73,29 +107,48 @@ export function useCartData(open: boolean) {
     };
   }, [open, totalCart]);
 
+  // CA-9: con sesión, el envío necesita una de las direcciones del cliente.
+  useEffect(() => {
+    if (!IS_LOCAL_AUTH_BYPASS && !user) {
+      setDirecciones([]);
+      setDireccionId(null);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const data = await fetchDirecciones();
+        if (cancelled) return;
+        setDirecciones(data);
+        const principal =
+          data.find((direccion) => direccion.esPrincipal) ?? data[0];
+        setDireccionId(principal ? principal.id : null);
+        // Sin direcciones cargadas, el retiro es la única opción razonable.
+        if (data.length === 0) setModalidad("RETIRO");
+      } catch {
+        if (!cancelled) setDirecciones([]);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
+
   const handleCloseAlert = () => {
     setAlerta((prev) => ({ ...prev, show: false }));
   };
 
-  const handlePresupuesto = async () => {
-    const nombre = clientName.trim();
-    const whatsapp = clientWsp.trim();
-
-    if (!nombre || !whatsapp) {
-      setAlerta({
-        show: true,
-        message:
-          "Por favor, completa tu nombre y WhatsApp para enviar el presupuesto. ",
-        type: "error",
-      });
-      return;
-    }
-
+  /** Aviso por Formspree (D2): se mantiene; es informativo y no bloquea el pedido. */
+  const enviarAvisoFormspree = async (
+    nombre: string,
+    whatsapp: string,
+    cartItems: CartItem[]
+  ) => {
     const budgetData = {
-      subject: `Presupuesto para ${nombre}`,
+      subject: `Pedido para ${nombre}`,
       cliente_nombre: nombre,
       cliente_whatsapp: whatsapp,
-      productos: (state.productCart as CartItem[])
+      productos: cartItems
         .map(
           (item) =>
             `Producto: ${item.producto}\n` +
@@ -108,7 +161,7 @@ export function useCartData(open: boolean) {
     };
 
     try {
-      const response = await fetch(FORMSPREE_ENDPOINT, {
+      await fetch(FORMSPREE_ENDPOINT, {
         method: "POST",
         body: JSON.stringify(budgetData),
         headers: {
@@ -116,31 +169,95 @@ export function useCartData(open: boolean) {
           Accept: "application/json",
         },
       });
-
-      if (response.ok) {
-        setAlerta({
-          show: true,
-          message: `¡Gracias ${nombre}! Tu presupuesto fue enviado. Te contactaremos por WhatsApp a la brevedad.`,
-          type: "success",
-        });
-        setClientName("");
-        setClientWsp("");
-      } else {
-        setAlerta({
-          show: true,
-          message:
-            "Hubo un problema al enviar el presupuesto. Por favor, intenta de nuevo más tarde.",
-          type: "error",
-        });
-      }
     } catch (error) {
-      console.error("Error de conexión:", error);
+      console.error("Error al enviar el aviso de Formspree:", error);
+    }
+  };
+
+  const handlePresupuesto = async () => {
+    if (sending) return;
+
+    const cartItems = state.productCart as CartItem[];
+    if (cartItems.length === 0) {
+      setAlerta({ show: true, message: "Tu carrito está vacío.", type: "error" });
+      return;
+    }
+
+    // CA-9: sin sesión se manda a iniciar sesión; el carrito se conserva en localStorage.
+    if (!IS_LOCAL_AUTH_BYPASS && !user) {
+      const returnTo = `${window.location.pathname}${window.location.search}`;
+      window.location.href = `${api.auth.login}?returnTo=${encodeURIComponent(returnTo)}`;
+      return;
+    }
+
+    const nombre = clientName.trim();
+    const whatsapp = clientWsp.trim();
+
+    if (!nombre || !whatsapp) {
       setAlerta({
         show: true,
         message:
-          "Error de conexión. No se pudo enviar el presupuesto, revisa tu internet.",
+          "Por favor, completa tu nombre y WhatsApp para enviar el pedido.",
         type: "error",
       });
+      return;
+    }
+
+    if (modalidad === "ENVIO" && !direccionId) {
+      setAlerta({
+        show: true,
+        message:
+          "Elegí una dirección de envío (o cambiá la entrega a Retiro) para continuar.",
+        type: "error",
+      });
+      return;
+    }
+
+    setSending(true);
+    try {
+      // CA-3 / D2: el cliente manda solo productoId y cantidad; nunca precios.
+      const payload = {
+        items: cartItems.map((item) => ({
+          productoId: Number(item.id),
+          cantidad: item.quantity,
+        })),
+        modalidadEntrega: modalidad,
+        ...(modalidad === "ENVIO" ? { direccionId: direccionId as number } : {}),
+      };
+
+      const pedido = await fetchJson(api.nest.pedidos, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+        timeoutMs: 15000,
+      });
+
+      // El pedido se creó: recién ahora se vacía el carrito (si falla, queda intacto).
+      clearCart?.();
+      await enviarAvisoFormspree(nombre, whatsapp, cartItems);
+
+      setClientName("");
+      setClientWsp("");
+      setAlerta({
+        show: true,
+        message: `¡Gracias ${nombre}! Tu pedido fue creado.`,
+        type: "success",
+      });
+
+      // CA-9: se abre el detalle del pedido recién creado.
+      const destino = pedido?.id ? `/cuenta/pedidos/${pedido.id}` : "/cuenta?tab=pedidos";
+      window.location.href = destino;
+    } catch (error) {
+      setAlerta({
+        show: true,
+        message:
+          error instanceof Error && error.message
+            ? error.message
+            : "No se pudo crear el pedido. Por favor, intenta de nuevo más tarde.",
+        type: "error",
+      });
+    } finally {
+      setSending(false);
     }
   };
 
@@ -153,6 +270,14 @@ export function useCartData(open: boolean) {
     setClientName,
     clientWsp,
     setClientWsp,
+    modalidad,
+    setModalidad,
+    direcciones,
+    direccionId,
+    setDireccionId,
+    sending,
+    isAuthenticated: IS_LOCAL_AUTH_BYPASS || Boolean(user),
+    isLoadingUser,
     alerta,
     handleCloseAlert,
     handlePresupuesto,
