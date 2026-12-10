@@ -1,12 +1,14 @@
 import { NextResponse } from "next/server";
-import { getSession } from "@auth0/nextjs-auth0";
 import { apiUrl } from "../../utils/utils";
-import axios from "axios";
-import https from "https";
-
-const agent = new https.Agent({
-  rejectUnauthorized: false,
-});
+import {
+  finalizeResponse,
+  getAccessTokenForWrite,
+  getUpstreamErrorMessage,
+  isLocalAuthBypassEnabled,
+  proxyDelete,
+  proxyGet,
+  proxyPost,
+} from "../../_shared/upstream";
 
 export async function GET(req) {
   try {
@@ -24,16 +26,10 @@ export async function GET(req) {
     }
 
     // Realizar la solicitud GET
-    const { data: response } = await axios.get(
-          `${apiUrl}/productos`,
-          {
-            httpsAgent: agent,
-            headers: {
-              "content-type": "application/json",
-            },
-            params: { skip, take, orderBy, proveedor },
-          }
-        );
+    const response = await proxyGet(`${apiUrl}/productos`, {
+      headers: { "content-type": "application/json" },
+      params: { skip, take, orderBy, proveedor },
+    });
 
     return NextResponse.json({ response }, { status: 200 });
   } catch (error) {
@@ -46,72 +42,71 @@ export async function GET(req) {
 }
 
 export async function POST(request) {
+  let cookieJar = null;
   try {
-    const session = await getSession(request, null, {
-      authorizationParams: {
-        scope: "create:tablas offline_access",
-      },
-    });
+    const auth = await getAccessTokenForWrite(request);
+    cookieJar = auth.cookieJar;
+    const { accessToken } = auth;
 
-    if (!session || !session.accessToken) {
-      return NextResponse.json({ error: "Acceso no autorizado" }, { status: 401 });
+    if (!isLocalAuthBypassEnabled() && !accessToken) {
+      return finalizeResponse(
+        cookieJar,
+        NextResponse.json({ error: "Acceso no autorizado" }, { status: 401 })
+      );
     }
 
     const datoRequest = await request.json();
-    const config = {
-      httpsAgent: agent,
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: "Bearer " + session.accessToken,
-      },
-    };
+    const data = await proxyPost(`${apiUrl}/productos`, datoRequest, { accessToken });
 
-    // Realizar la solicitud POST
-    const { data } = await axios.post(`${apiUrl}/productos`, datoRequest, config);
-
-    return NextResponse.json({ response: data }, { status: 200 });
+    return finalizeResponse(cookieJar, NextResponse.json({ response: data }, { status: 200 }));
   } catch (error) {
-    console.error("Error en la solicitud POST:", error);
-    return NextResponse.json(
-      { error: "Error al crear el producto" },
-      { status: 500 }
+    const upstreamStatus = error?.response?.status;
+    const upstreamData = error?.response?.data;
+    const message = getUpstreamErrorMessage(error, "Error al crear el producto");
+
+    console.error("Error en la solicitud POST:", upstreamData || error);
+    return finalizeResponse(
+      cookieJar,
+      NextResponse.json({ error: message }, { status: upstreamStatus || 500 })
     );
   }
 }
 
 export async function DELETE(request) {
+  let cookieJar = null;
   try {
-    const session = await getSession(request, null, {
-      authorizationParams: {
-        scope: "create:tablas offline_access",
-      },
-    });
+    const auth = await getAccessTokenForWrite(request);
+    cookieJar = auth.cookieJar;
+    const { accessToken } = auth;
 
-    if (!session || !session.accessToken) {
-      return NextResponse.json({ error: "Acceso no autorizado" }, { status: 401 });
+    if (!isLocalAuthBypassEnabled() && !accessToken) {
+      return finalizeResponse(
+        cookieJar,
+        NextResponse.json({ error: "Acceso no autorizado" }, { status: 401 })
+      );
     }
 
     const { proveedor } = await request.json();
 
-    const config = {
-      httpsAgent: agent,
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: "Bearer " + session.accessToken,
-      },
-    };
+    if (!proveedor) {
+      return finalizeResponse(
+        cookieJar,
+        NextResponse.json({ error: "Proveedor es requerido" }, { status: 400 })
+      );
+    }
 
-    const { data } = await axios.delete(
-      `${apiUrl}/productos/${encodeURIComponent(proveedor)}`,
-      config
-    );
+    const data = await proxyDelete(`${apiUrl}/productos/${encodeURIComponent(proveedor)}`, {
+      accessToken,
+    });
 
-    return NextResponse.json({ response: data }, { status: 200 });
+    return finalizeResponse(cookieJar, NextResponse.json({ response: data }, { status: 200 }));
   } catch (error) {
-    console.error("Error en la solicitud DELETE:", error.response?.data || error.message);
-    return NextResponse.json(
-      { error: "Error al eliminar el producto" },
-      { status: 500 }
+    console.error("Error en la solicitud DELETE:", error?.response?.data || error.message);
+    const upstreamStatus = error?.response?.status || 500;
+    const message = getUpstreamErrorMessage(error, "Error al eliminar el producto");
+    return finalizeResponse(
+      cookieJar,
+      NextResponse.json({ error: message }, { status: upstreamStatus })
     );
   }
 }

@@ -1,101 +1,212 @@
-import React, { useContext, useEffect, useState } from "react";
+import React, { memo, useContext, useEffect, useMemo, useState } from "react";
+import Image from "next/image";
 import ProductOverview from "@/app/components/ProductOverview";
-import { ContextGlobal } from "./utils/global.context";
+import { ContextGlobal } from "@/contexts/global.context";
+import { Dialog, Transition } from "@headlessui/react";
 import {
   TrashIcon,
   ShoppingBagIcon,
   InformationCircleIcon,
+  XMarkIcon,
 } from "@heroicons/react/24/outline";
+import { formatARS, getCuotaDesdeText } from "@/lib/formatters";
 
 const ProductCard = ({ product }) => {
   const [show, setShow] = useState(false);
-  const [productDetail, setProductDetail] = useState({});
+  const [imagePreviewOpen, setImagePreviewOpen] = useState(false);
+  const [imageLoading, setImageLoading] = useState(true);
+  const [productDetail, setProductDetail] = useState(null);
   const { state, addCart, removeCart } = useContext(ContextGlobal);
-  const [IsSelected, setIsSelected] = useState(false);
 
-  const handleProductOverview = (product) => {
-    setProductDetail(product);
+  const fallback = "/img/product-placeholder.svg";
+
+  const computedImageSrc = useMemo(() => {
+    const prov =
+      typeof product?.proveedor === "string"
+        ? product.proveedor.trim().toLowerCase()
+        : "";
+    const codigo =
+      typeof product?.codigo === "string" ? product.codigo.trim() : "";
+    if (prov && codigo && ["elit", "nb", "eikon", "mega", "air", "invid"].includes(prov)) {
+      return `/api/nest/imagenes/${encodeURIComponent(prov)}/${encodeURIComponent(codigo)}`;
+    }
+    return fallback;
+  }, [product?.proveedor, product?.codigo]);
+
+  const [imageSrc, setImageSrc] = useState(computedImageSrc);
+
+  useEffect(() => {
+    setImageSrc(computedImageSrc);
+    setImageLoading(true);
+  }, [computedImageSrc]);
+
+  const handleImageError = () => {
+    // Si falla el endpoint del proveedor, mostramos el placeholder local.
+    setImageSrc((prev) => (prev === fallback ? prev : fallback));
+    setImageLoading(false);
+  };
+  const canPreviewImage = imageSrc !== fallback;
+
+  const isSelected = useMemo(() => {
+    return state.productCart.some((prodCart) => prodCart.id === product.id);
+  }, [product.id, state.productCart]);
+
+  const cuotaDesde = useMemo(() => {
+    return getCuotaDesdeText(product?.precioCuotas);
+  }, [product?.precioCuotas]);
+
+  const handleProductOverview = (p) => {
+    setProductDetail(p);
     setShow(true);
   };
   function close(action) {
     setShow(action);
-  }
-
-  function handleCart() {
-    if (
-      state.productCart.filter((prodCart) => prodCart.id === product.id)
-        .length > 0
-    ) {
-      removeCart(product.id);
-      setIsSelected(false);
-    } else {
-      addCart({ ...product, quantity: 1 });
-      setIsSelected(true);
+    if (!action) {
+      setProductDetail(null);
     }
   }
 
-  useEffect(() => {
-    const handleSelected = () => {
-      if (
-        state.productCart.filter((prodCart) => prodCart.id === product.id)
-          .length > 0
-      ) {
-        setIsSelected(true);
-      } else {
-        setIsSelected(false);
-      }
-    };
-    handleSelected();
-  }, [product]);
+  function openImagePreview() {
+    if (!canPreviewImage) return;
+    setImageLoading(true);
+    setImagePreviewOpen(true);
+  }
+
+  function handleCart() {
+    if (isSelected) {
+      removeCart(product.id);
+    } else {
+      addCart({ ...product, quantity: 1 });
+    }
+  }
 
   return (
-    <article className="flex justify-between flex-col p-3 sm:p-6 ring-1 rounded-md ring-red-950 w-4/5 md:w-52 sm:w-80 mb-5 h-28 sm:h-44 2xl:mx-4 mx-0 ">
-      {/* <img
-        src={movie.image}
-        alt=""
-        width="60"
-        height="88"
-        className="flex-none rounded-md bg-slate-100"
-      /> */}
-      <div className="h-full flex flex-row sm:flex-col sm:justify-between justify-end flex-wrap">
-        <div className="font-semibold text-red-950 text-xs sm:text-sm text-left sm:text-center w-full line-clamp-3 md:line-clamp-2">
-          {product?.producto.toUpperCase()}
-        </div>
-        <div className="flex justify-end sm:justify-center text-sm leading-6 text-red-950 items-center mt-0 sm:mt-2 mr-2 sm:mr-0 w-1/2 sm:w-full">
-          <p>
-            {new Intl.NumberFormat("es-AR", {
-              style: "currency",
-              currency: "ARS",
-              maximumFractionDigits: 0,
-            }).format(product?.precioEfectivo || 0)}
+    <article className="flex h-full min-h-44 w-full flex-col justify-between rounded-lg border border-border p-4 shadow-sm">
+      <div className="flex items-start gap-3">
+        <button
+          type="button"
+          className={`relative h-16 w-16 shrink-0 overflow-hidden rounded-md border border-border bg-white p-0 text-left transition focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600 ${
+            canPreviewImage
+              ? "cursor-zoom-in hover:ring-2 hover:ring-red-300"
+              : "cursor-default opacity-90"
+          }`}
+          onClick={(e) => {
+            e.stopPropagation();
+            openImagePreview();
+          }}
+          aria-label={
+            canPreviewImage
+              ? `Ampliar imagen de ${product?.producto || "producto"}`
+              : "Sin imagen para ampliar"
+          }
+          disabled={!canPreviewImage}
+        >
+          <Image
+            src={imageSrc}
+            alt={product?.producto ? `Imagen de ${product.producto}` : "Imagen del producto"}
+            fill
+            className="object-contain p-1"
+            sizes="64px"
+            onLoad={() => setImageLoading(false)}
+            onError={handleImageError}
+          />
+        </button>
+
+        <div className="space-y-2">
+          <p className="line-clamp-3 text-sm font-semibold text-foreground">
+            {product?.producto?.toUpperCase()}
+          </p>
+          <p className="text-lg font-semibold text-foreground">
+            {formatARS(product?.precioEfectivo)}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            Cuotas desde: {cuotaDesde}
           </p>
         </div>
-        <div className="flex mt-0 sm:mt-3 justify-end sm:justify-evenly w-auto sm:w-full items-center">
-          <button
-            className=" text-xs  text-white bg-red-950 rounded-md p-1 hover:bg-red-800 w-auto "
-            style={{ height: "40px" }}
-            onClick={() => handleProductOverview(product)}
-          >
-            <InformationCircleIcon className="h-6 w-6" aria-hidden="true" />{" "}
-          </button>
-          <button
-            className=" text-xs  text-white bg-red-950 rounded-md p-1 hover:bg-red-800 w-auto ml-2 sm:ml-0"
-            style={{ height: "40px" }}
-            onClick={() => handleCart(product)}
-          >
-            {IsSelected == false ? (
-              <ShoppingBagIcon className="h-6 w-6" aria-hidden="true" />
-            ) : (
-              <TrashIcon className="h-6 w-6" aria-hidden="true" />
-            )}
-          </button>
-        </div>
       </div>
-      {productDetail && (
+
+      <div className="mt-4 flex items-center justify-end gap-2">
+        <button
+          className="rounded-md border border-red-200 bg-white p-2 text-red-900 transition hover:bg-red-50"
+          onClick={() => handleProductOverview(product)}
+          aria-label="Ver detalle del producto"
+        >
+          <InformationCircleIcon className="h-5 w-5" aria-hidden="true" />
+        </button>
+        <button
+          className="rounded-md bg-red-950 p-2 text-white transition hover:bg-red-900"
+          onClick={() => handleCart(product)}
+          aria-label={isSelected ? "Quitar del carrito" : "Agregar al carrito"}
+        >
+          {isSelected ? (
+            <TrashIcon className="h-5 w-5" aria-hidden="true" />
+          ) : (
+            <ShoppingBagIcon className="h-5 w-5" aria-hidden="true" />
+          )}
+        </button>
+      </div>
+
+      {productDetail != null ? (
         <ProductOverview action={show} close={close} product={productDetail} />
-      )}
+      ) : null}
+
+      <Transition.Root show={imagePreviewOpen} as="div" className="contents">
+        <Dialog as="div" className="relative z-[70]" onClose={setImagePreviewOpen}>
+          <Transition.Child
+            as="div"
+            className="contents"
+            enter="ease-out duration-200"
+            enterFrom="opacity-0"
+            enterTo="opacity-100"
+            leave="ease-in duration-150"
+            leaveFrom="opacity-100"
+            leaveTo="opacity-0"
+          >
+            <div className="fixed inset-0 z-[70] bg-neutral-900/80" aria-hidden="true" />
+          </Transition.Child>
+          <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
+            <Transition.Child
+              as="div"
+              className="contents"
+              enter="ease-out duration-200"
+              enterFrom="opacity-0 scale-95"
+              enterTo="opacity-100 scale-100"
+              leave="ease-in duration-150"
+              leaveFrom="opacity-100 scale-100"
+              leaveTo="opacity-0 scale-95"
+            >
+              <Dialog.Panel className="relative w-full max-w-xl overflow-hidden rounded-xl border border-red-100 bg-white p-3 shadow-2xl">
+                <button
+                  type="button"
+                  className="absolute right-3 top-3 rounded-md bg-white/90 p-1 text-neutral-700 transition hover:bg-red-50 hover:text-red-900"
+                  onClick={() => setImagePreviewOpen(false)}
+                >
+                  <span className="sr-only">Cerrar vista ampliada</span>
+                  <XMarkIcon className="h-6 w-6" aria-hidden="true" />
+                </button>
+                <div className="relative h-[55vh] w-full">
+                  <Image
+                    src={imageSrc}
+                    alt={product?.producto ? `Imagen ampliada de ${product.producto}` : "Imagen ampliada del producto"}
+                    fill
+                    className="object-contain"
+                    sizes="(max-width: 768px) 95vw, 60vw"
+                    onLoad={() => setImageLoading(false)}
+                    onError={handleImageError}
+                  />
+                  {imageLoading ? (
+                    <span className="absolute inset-0 z-10 flex items-center justify-center bg-white/70">
+                      <span className="inline-block h-6 w-6 animate-spin rounded-full border-2 border-red-500 border-r-transparent" />
+                    </span>
+                  ) : null}
+                </div>
+              </Dialog.Panel>
+            </Transition.Child>
+          </div>
+        </Dialog>
+      </Transition.Root>
     </article>
   );
 };
 
-export default ProductCard;
+export default memo(ProductCard);

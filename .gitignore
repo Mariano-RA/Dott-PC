@@ -5,6 +5,8 @@ out/
 dist/
 build/
 .env
+.env.dev
+.env.prod
 .env.local
 .env.*.local
 npm-debug.log*
@@ -20,10 +22,20 @@ __pycache__/
 *.egg-info/
 venv/
 env/
-logs/
+/logs/
 
 # OS / editor
 Thumbs.db
 *.swp
 .idea/
 back/dist/
+back/docs/CATEGORIAS_MIGRACION.md
+back/docs/TEST_CATEGORIAS.md
+python-api/docs/ANALISIS_CODIGO_NO_USADO.md
+python-api/docs/categories_sql.md
+README.docker.md
+Categorias.txt
+
+# Secrets / certificates (never commit)
+back/secrets/
+**/*.pem

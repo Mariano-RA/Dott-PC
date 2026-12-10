@@ -1,6 +1,11 @@
-import { Producto } from "../entities/producto.entity";
+import { ProductoDto } from "./productoDto";
+
+export type ListWarning =
+  | { code: "PROVIDER_EMPTY"; proveedor: string; message: string }
+  | { code: "NO_RESULTS"; message: string };
 
 export class ListDto {
   cantResultados: number;
-  productos: Producto[];
+  productos: ProductoDto[];
+  warnings?: ListWarning[];
 }

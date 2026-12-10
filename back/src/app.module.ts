@@ -3,44 +3,58 @@ import { TypeOrmModule } from "@nestjs/typeorm";
 import { AppController } from "./app.controller";
 import { AppService } from "./app.service";
 import { ProductosModule } from "./productos/producto.module";
-import { Dolar } from "./dolar/entities/dolar.entity";
-import { Producto } from "./productos/entities/producto.entity";
-import { Cuota } from "./cuota/entities/cuota.entity";
 import { CuotasModule } from "./cuota/cuota.module";
-import { User } from "./users/entities/user.entity";
-import { ConfigModule } from "@nestjs/config";
+import { ConfigModule, ConfigService } from "@nestjs/config";
+import { buildTypeOrmOptions } from "./database/typeorm-options";
 import { LoggerModule } from "nestjs-pino";
+import { CalculatorSettingsModule } from "./calculator-settings/calculator-settings.module";
+import { ProveedorModule } from "./proveedor/proveedor.module";
+import { CategoriesModule } from "./categories/categories.module";
+import { ImagenesModule } from "./imagenes/imagenes.module";
+import { ScheduleModule } from "@nestjs/schedule";
+import { SharedModule } from "./shared/shared.module";
+import { AdminModule } from "./admin/admin.module";
+import { AgentModule } from "./agent/agent.module";
+
+const isProd = (process.env.NODE_ENV || "").toLowerCase() === "production";
 
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
     }),
+    SharedModule,
     LoggerModule.forRoot({
       pinoHttp: {
-        transport: {
-          target: "pino-pretty",
-          options: {
-            messageKey: "message",
-          },
-        },
+        ...(isProd
+          ? {}
+          : {
+              transport: {
+                target: "pino-pretty",
+                options: {
+                  messageKey: "message",
+                },
+              },
+            }),
         messageKey: "message",
         autoLogging: false,
       },
     }),
-    CuotasModule,
-    ProductosModule,
-    TypeOrmModule.forRoot({
-      type: "mysql",
-      host: "mysql",
-      // host: "localhost",
-      port: 3306,
-      username: "do0tt",
-      password: "M@riano1820",
-      database: "dottdb",
-      entities: [Dolar, User, Cuota, Producto],
-      synchronize: false, // ¡Cuidado! No usar esto en producción
+    // Async para leer DB_* después de que ConfigModule cargó el .env (fuera de Docker no se aplicaban).
+    TypeOrmModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) =>
+        buildTypeOrmOptions((key) => config.get<string>(key)),
     }),
+    ScheduleModule.forRoot(),
+    CuotasModule,
+    CalculatorSettingsModule,
+    ProductosModule,
+    ProveedorModule,
+    CategoriesModule,
+    ImagenesModule,
+    AdminModule,
+    AgentModule,
   ],
   controllers: [AppController],
   providers: [AppService],

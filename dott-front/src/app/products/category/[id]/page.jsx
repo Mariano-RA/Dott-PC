@@ -1,165 +1,119 @@
 "use client";
-import React, { useContext, useEffect, useState } from "react";
+
+import React, { use, useEffect } from "react";
 import ProductCard from "@/app/components/ProductCard";
 import Pagination from "@/app/components/Pagination";
 import CategoryColumn from "@/app/components/CategoryColumn";
-import Dropdown from "@/app/components/Dropdown";
-import ProveedorDropdown from "@/app/components/ProveedorDropdown";
-import Loading from "@/app/components/Loading";
-import { ContextGlobal } from "@/app/components/utils/global.context";
 import TableProducts from "@/app/components/TableProducts";
-import { ListBulletIcon, Squares2X2Icon } from "@heroicons/react/20/solid";
-
-const take = 20;
-
-function classNames(...classes) {
-  return classes.filter(Boolean).join(" ");
-}
+import { Card, CardContent } from "@/components/ui";
+import { LISTING_TAKE } from "@/app/products/shared/listingData";
+import { useProductsListing } from "@/app/products/shared/useProductsListing";
+import { api } from "@/constants/routes";
+import ProductsToolbar from "@/app/products/shared/ProductsToolbar";
+import { ProductsGridSkeleton, ProductsTableSkeleton } from "@/app/products/shared/ProductsSkeletons";
+import ProductsErrorState from "@/app/products/shared/ProductsErrorState";
+import ProductsEmptyState from "@/app/products/shared/ProductsEmptyState";
 
 const Page = ({ params }) => {
+  const { id: categoryParam } = use(
+    params instanceof Promise ? params : Promise.resolve(params)
+  );
+  const categoryName = decodeURIComponent(categoryParam || "");
+
+  const {
+    products,
+    totalResults,
+    warnings,
+    page,
+    setPage,
+    sortType,
+    filterProveedor,
+    showTypeGrid,
+    loading,
+    error,
+    activeFilters,
+    handleSortChange,
+    handleProveedorChange,
+    handleViewChange,
+    handlePagination,
+    handleRetry,
+  } = useProductsListing({
+    endpoint: api.nest.products.category,
+    extraParams: { category: categoryParam },
+    errorMessage: "No pudimos cargar esta categoria. Intenta nuevamente.",
+  });
+
   useEffect(() => {
     setPage(1);
-    handleLoadProducts();
-  }, [params]);
-
-  const [products, setProducts] = useState([]);
-  const [sortType, setSortType] = useState("nombreAsc");
-  const [productLength, setProductLength] = useState(0);
-  const [page, setPage] = useState(1);
-  const [showLoading, setShowLoading] = useState(true);
-  const [showTypeGrid, setShowTypeGrid] = useState(false);
-  const { state } = useContext(ContextGlobal);
-  const [filterProveedor, setFilterProveedor] = useState("");
-
-  function handleSelectedSort(sortType) {
-    setSortType(sortType);
-  }
-
-  function handlePagination(newPage) {
-    setPage(newPage);
-  }
-
-  function handleSelectProveedor(proveedorKey) {
-    setFilterProveedor(proveedorKey);
-    setPage(1); // resetear paginado si es necesario
-  }
-
-  async function handleLoadProducts() {
-    const paramsUrl = new URLSearchParams({
-      category: params.id,
-      skip: page.toString(),
-      take: take.toString(),
-      orderBy: sortType,
-    });
-
-    if (filterProveedor) paramsUrl.append("proveedor", filterProveedor);
-
-    const resVal = await fetch(
-      `/api/nest/products/category?${paramsUrl.toString()}`,
-      {
-        cache: "no-store",
-      }
-    );
-
-    const { response } = await resVal.json();
-
-    setProducts(response.productos);
-    setProductLength(response.cantResultados);
-    setShowLoading(false);
-  }
-
-  function handleVisualizer(visualizerType) {
-    switch (visualizerType) {
-      case "List":
-        setShowTypeGrid(false);
-        break;
-      case "Grid":
-        setShowTypeGrid(true);
-        break;
-      default:
-        setShowTypeGrid(false);
-        break;
-    }
-  }
+  }, [categoryParam, setPage]);
 
   const renderProducts = () => {
     if (showTypeGrid) {
       return (
-        <>
+        <div className="grid w-full grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {products.map((product) => (
             <ProductCard product={product} key={product.id} />
           ))}
-        </>
-      );
-    } else {
-      return (
-        <>
-          <TableProducts products={products} />
-        </>
+        </div>
       );
     }
+    return <TableProducts products={products} />;
   };
 
-  useEffect(() => {
-    handleLoadProducts();
-  }, [state, setSortType, sortType, setPage, page, filterProveedor]);
   return (
-    <div className="flex">
-      {showLoading ? (
-        <Loading />
-      ) : (
-        <div className="flex justify-center w-full">
-          <CategoryColumn />
-          <div className="flex-grow w-full flex flex-col justify-between">
-            <div className="flex w-full justify-between items-center py-8 px-14">
-              <p className="text-red-950 font-bold text-lg">
-                {decodeURIComponent(params.id)}
-              </p>
-              <div className="flex flex-col sm:flex-row">
-                <div className="flex mr-2 justify-center mb-2 sm:mb-0">
-                  <button
-                    onClick={() => handleVisualizer("List")}
-                    className={classNames(
-                      !showTypeGrid
-                        ? "bg-gray-100 text-red-700"
-                        : "text-red-950",
-                      "block px-2 py-1 text-sm"
-                    )}
-                  >
-                    <ListBulletIcon className="h-5 w-5" aria-hidden="true" />
-                  </button>
-                  <button
-                    onClick={() => handleVisualizer("Grid")}
-                    className={classNames(
-                      showTypeGrid
-                        ? "bg-gray-100 text-red-700"
-                        : "text-red-950",
-                      "block px-2 py-1 text-sm"
-                    )}
-                  >
-                    <Squares2X2Icon className="h-5 w-5" aria-hidden="true" />
-                  </button>
-                </div>
-                <Dropdown handleSort={handleSelectedSort}/>
-                <ProveedorDropdown
-                  handleSelectProveedor={handleSelectProveedor}
-                />
-              </div>{" "}
-            </div>
-            <div className="flex flex-grow flex-wrap justify-evenly md:justify-start w-full items-start px-0 md:px-14 content-start max-xl:gap-x-[.3%] gap-x-[3%]">
-              {renderProducts()}
-            </div>
-            <div className="px-14">
-              <Pagination
-                actualPage={page}
-                cantItems={productLength}
-                itemsPerPage={take}
-                newPage={handlePagination}
+    <div className="container-page max-w-none py-8 md:py-10 2xl:px-10">
+      <div className="flex w-full items-start justify-center gap-4">
+        <CategoryColumn />
+        <Card className="flex min-w-0 w-full flex-grow flex-col justify-between">
+          <CardContent className="space-y-6 px-4 py-6 md:px-8">
+            <ProductsToolbar
+              badgeLabel="Categoria"
+              title={categoryName}
+              showTypeGrid={showTypeGrid}
+              onChangeView={handleViewChange}
+              sortType={sortType}
+              onSortChange={handleSortChange}
+              proveedor={filterProveedor}
+              onProveedorChange={handleProveedorChange}
+              activeFilters={activeFilters}
+            />
+
+            {loading ? (showTypeGrid ? <ProductsGridSkeleton /> : <ProductsTableSkeleton />) : null}
+
+            {!loading && error ? (
+              <ProductsErrorState message={error} onRetry={handleRetry} />
+            ) : null}
+
+            {!loading && !error && products.length === 0 ? (
+              <ProductsEmptyState
+                title={`No hay resultados en ${categoryName}`}
+                description={
+                  warnings?.some((w) => w?.code === "PROVIDER_EMPTY")
+                    ? "Este proveedor no tiene productos cargados (o la importación falló / todavía no terminó)."
+                    : "Prueba explorando el catalogo completo."
+                }
               />
-            </div>
-          </div>
-        </div>
-      )}
+            ) : null}
+
+            {!loading && !error && products.length > 0 ? (
+              <div className="flex w-full flex-grow flex-wrap content-start items-start justify-evenly gap-x-[3%] px-0 md:justify-start">
+                {renderProducts()}
+              </div>
+            ) : null}
+
+            {!loading && !error && totalResults > 0 ? (
+              <div>
+                <Pagination
+                  actualPage={page}
+                  cantItems={totalResults}
+                  itemsPerPage={LISTING_TAKE}
+                  newPage={handlePagination}
+                />
+              </div>
+            ) : null}
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 };
