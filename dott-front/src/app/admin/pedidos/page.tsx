@@ -9,6 +9,7 @@ import { Badge, Button, Card, CardContent } from "@/components/ui";
 import { useCanAccessAdmin } from "@/hooks/useCanAccessAdmin";
 import { formatARS } from "@/lib/formatters";
 import { isApiError } from "@/lib/http/fetchJson";
+import { cn } from "@/lib/utils";
 
 import {
   ESTADOS,
@@ -21,6 +22,7 @@ import {
   type Estado,
   type PedidoAdminDetalle,
   type PedidoAdminListado,
+  type PedidoAdminResumen,
 } from "@/app/components/admin/adminPedidosApi";
 
 const IS_LOCAL_AUTH_BYPASS = process.env.NEXT_PUBLIC_LOCAL_DEV_AUTH_BYPASS === "true";
@@ -41,6 +43,11 @@ function formatearFecha(fecha: string): string {
   const date = new Date(fecha);
   if (Number.isNaN(date.getTime())) return fecha;
   return date.toLocaleString("es-AR", { dateStyle: "short", timeStyle: "short" });
+}
+
+/** Nombre del cliente del listado, o "Sin perfil" (lo usan la tabla y las tarjetas). */
+function nombreCliente(pedido: PedidoAdminResumen): string {
+  return [pedido.clienteNombre, pedido.clienteApellido].filter(Boolean).join(" ") || "Sin perfil";
 }
 
 /** Traduce el error del proxy/back a un mensaje para el `Alert` (CA-10: mostrar el 403 del back). */
@@ -213,6 +220,7 @@ function AdminPedidosPage() {
                 type="button"
                 variant="secondary"
                 loading={cargandoLista}
+                className="w-full sm:w-auto"
                 onClick={() => cargarLista()}
               >
                 Actualizar
@@ -226,26 +234,76 @@ function AdminPedidosPage() {
             ) : null}
 
             {!errorLista && listado && listado.items.length > 0 ? (
-              <div className="overflow-x-auto rounded-md border border-border">
-                <table className="w-full min-w-[640px] text-sm">
-                  <thead className="bg-neutral-50 text-left text-xs uppercase tracking-wide text-muted-foreground">
-                    <tr>
-                      <th className="px-3 py-2">Pedido</th>
-                      <th className="px-3 py-2">Fecha</th>
-                      <th className="px-3 py-2">Cliente</th>
-                      <th className="px-3 py-2">Entrega</th>
-                      <th className="px-3 py-2">Ítems</th>
-                      <th className="px-3 py-2">Total</th>
-                      <th className="px-3 py-2">Estado</th>
-                      <th className="px-3 py-2" />
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {listado.items.map((pedido) => {
-                      const nombreCliente =
-                        [pedido.clienteNombre, pedido.clienteApellido].filter(Boolean).join(" ") ||
-                        "Sin perfil";
-                      return (
+              <>
+                {/* CA-6: en pantalla chica cada pedido es una tarjeta apilada (D3). */}
+                <ul className="space-y-3 md:hidden">
+                  {listado.items.map((pedido) => (
+                    <li
+                      key={pedido.id}
+                      className={cn(
+                        "rounded-md border border-border p-4",
+                        pedidoId === pedido.id && "bg-red-50/40"
+                      )}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-medium text-foreground">#{pedido.id}</span>
+                        <Badge variant={VARIANTE_ESTADO[pedido.estado]}>
+                          {ETIQUETA_ESTADO[pedido.estado]}
+                        </Badge>
+                      </div>
+                      <dl className="mt-3 space-y-1.5 text-sm">
+                        <div className="flex justify-between gap-3">
+                          <dt className="text-muted-foreground">Fecha</dt>
+                          <dd className="text-right">{formatearFecha(pedido.creadoEn)}</dd>
+                        </div>
+                        <div className="flex justify-between gap-3">
+                          <dt className="text-muted-foreground">Cliente</dt>
+                          <dd className="text-right">{nombreCliente(pedido)}</dd>
+                        </div>
+                        <div className="flex justify-between gap-3">
+                          <dt className="text-muted-foreground">Entrega</dt>
+                          <dd className="text-right">
+                            {ETIQUETA_MODALIDAD[pedido.modalidadEntrega]}
+                          </dd>
+                        </div>
+                        <div className="flex justify-between gap-3">
+                          <dt className="text-muted-foreground">Ítems</dt>
+                          <dd className="text-right">{pedido.cantidadItems}</dd>
+                        </div>
+                        <div className="flex justify-between gap-3">
+                          <dt className="text-muted-foreground">Total</dt>
+                          <dd className="text-right font-medium">{formatARS(pedido.total)}</dd>
+                        </div>
+                      </dl>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        className="mt-3 w-full"
+                        onClick={() => abrirDetalle(pedido.id)}
+                      >
+                        Ver
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+
+                {/* CA-11: desde md: vuelve la tabla actual. */}
+                <div className="hidden overflow-x-auto rounded-md border border-border md:block">
+                  <table className="w-full min-w-[640px] text-sm">
+                    <thead className="bg-neutral-50 text-left text-xs uppercase tracking-wide text-muted-foreground">
+                      <tr>
+                        <th className="px-3 py-2">Pedido</th>
+                        <th className="px-3 py-2">Fecha</th>
+                        <th className="px-3 py-2">Cliente</th>
+                        <th className="px-3 py-2">Entrega</th>
+                        <th className="px-3 py-2">Ítems</th>
+                        <th className="px-3 py-2">Total</th>
+                        <th className="px-3 py-2">Estado</th>
+                        <th className="px-3 py-2" />
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {listado.items.map((pedido) => (
                         <tr
                           key={pedido.id}
                           className={pedidoId === pedido.id ? "bg-red-50/40" : undefined}
@@ -254,7 +312,7 @@ function AdminPedidosPage() {
                           <td className="px-3 py-2 text-muted-foreground">
                             {formatearFecha(pedido.creadoEn)}
                           </td>
-                          <td className="px-3 py-2">{nombreCliente}</td>
+                          <td className="px-3 py-2">{nombreCliente(pedido)}</td>
                           <td className="px-3 py-2">{ETIQUETA_MODALIDAD[pedido.modalidadEntrega]}</td>
                           <td className="px-3 py-2">{pedido.cantidadItems}</td>
                           <td className="px-3 py-2">{formatARS(pedido.total)}</td>
@@ -274,15 +332,15 @@ function AdminPedidosPage() {
                             </Button>
                           </td>
                         </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             ) : null}
 
             {listado && listado.total > listado.limit ? (
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="text-sm text-muted-foreground">
                   Página {listado.page} de {totalPaginas} ({listado.total} pedidos)
                 </p>
@@ -291,6 +349,7 @@ function AdminPedidosPage() {
                     type="button"
                     variant="secondary"
                     size="sm"
+                    className="h-10 md:h-8"
                     disabled={cargandoLista || page <= 1}
                     onClick={() => setPage((prev) => Math.max(1, prev - 1))}
                   >
@@ -300,6 +359,7 @@ function AdminPedidosPage() {
                     type="button"
                     variant="secondary"
                     size="sm"
+                    className="h-10 md:h-8"
                     disabled={cargandoLista || page >= totalPaginas}
                     onClick={() => setPage((prev) => prev + 1)}
                   >
@@ -369,37 +429,70 @@ function AdminPedidosPage() {
                 </div>
               </div>
 
-              <div className="overflow-x-auto rounded-md border border-border">
-                <table className="w-full min-w-[560px] text-sm">
-                  <thead className="bg-neutral-50 text-left text-xs uppercase tracking-wide text-muted-foreground">
-                    <tr>
-                      <th className="px-3 py-2">Producto</th>
-                      <th className="px-3 py-2">Proveedor</th>
-                      <th className="px-3 py-2">Cantidad</th>
-                      <th className="px-3 py-2">Unitario</th>
-                      <th className="px-3 py-2">Subtotal</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {detalle.items.map((item) => (
-                      <tr key={`${item.productoId}-${item.producto}`}>
-                        <td className="px-3 py-2">{item.producto}</td>
-                        <td className="px-3 py-2 text-muted-foreground">{item.proveedor}</td>
-                        <td className="px-3 py-2">{item.cantidad}</td>
-                        <td className="px-3 py-2">{formatARS(item.precioUnitario)}</td>
-                        <td className="px-3 py-2">{formatARS(item.subtotal)}</td>
+              {/* CA-7: en pantalla chica cada ítem es una tarjeta apilada (D3); desde md: vuelve la tabla. */}
+              <div>
+                <ul className="space-y-3 md:hidden">
+                  {detalle.items.map((item) => (
+                    <li
+                      key={`${item.productoId}-${item.producto}`}
+                      className="rounded-md border border-border p-4"
+                    >
+                      <p className="font-medium text-foreground">{item.producto}</p>
+                      <p className="text-sm text-muted-foreground">{item.proveedor}</p>
+                      <dl className="mt-3 space-y-1.5 text-sm">
+                        <div className="flex justify-between gap-3">
+                          <dt className="text-muted-foreground">Cantidad</dt>
+                          <dd className="text-right">{item.cantidad}</dd>
+                        </div>
+                        <div className="flex justify-between gap-3">
+                          <dt className="text-muted-foreground">Unitario</dt>
+                          <dd className="text-right">{formatARS(item.precioUnitario)}</dd>
+                        </div>
+                        <div className="flex justify-between gap-3">
+                          <dt className="text-muted-foreground">Subtotal</dt>
+                          <dd className="text-right font-medium">{formatARS(item.subtotal)}</dd>
+                        </div>
+                      </dl>
+                    </li>
+                  ))}
+                </ul>
+                <div className="mt-3 flex items-center justify-between rounded-md border border-border bg-neutral-50 px-4 py-3 text-sm font-semibold md:hidden">
+                  <span>Total</span>
+                  <span>{formatARS(detalle.total)}</span>
+                </div>
+
+                <div className="hidden overflow-x-auto rounded-md border border-border md:block">
+                  <table className="w-full min-w-[560px] text-sm">
+                    <thead className="bg-neutral-50 text-left text-xs uppercase tracking-wide text-muted-foreground">
+                      <tr>
+                        <th className="px-3 py-2">Producto</th>
+                        <th className="px-3 py-2">Proveedor</th>
+                        <th className="px-3 py-2">Cantidad</th>
+                        <th className="px-3 py-2">Unitario</th>
+                        <th className="px-3 py-2">Subtotal</th>
                       </tr>
-                    ))}
-                  </tbody>
-                  <tfoot>
-                    <tr className="border-t border-border font-semibold">
-                      <td className="px-3 py-2" colSpan={4}>
-                        Total
-                      </td>
-                      <td className="px-3 py-2">{formatARS(detalle.total)}</td>
-                    </tr>
-                  </tfoot>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {detalle.items.map((item) => (
+                        <tr key={`${item.productoId}-${item.producto}`}>
+                          <td className="px-3 py-2">{item.producto}</td>
+                          <td className="px-3 py-2 text-muted-foreground">{item.proveedor}</td>
+                          <td className="px-3 py-2">{item.cantidad}</td>
+                          <td className="px-3 py-2">{formatARS(item.precioUnitario)}</td>
+                          <td className="px-3 py-2">{formatARS(item.subtotal)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    <tfoot>
+                      <tr className="border-t border-border font-semibold">
+                        <td className="px-3 py-2" colSpan={4}>
+                          Total
+                        </td>
+                        <td className="px-3 py-2">{formatARS(detalle.total)}</td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
               </div>
 
               <div className="space-y-2">
@@ -469,6 +562,7 @@ function AdminPedidosPage() {
                       type="button"
                       variant="red"
                       loading={cambiando}
+                      className="w-full sm:w-auto"
                       disabled={!estadoNuevo}
                       onClick={cambiarEstado}
                     >

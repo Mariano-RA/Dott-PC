@@ -96,7 +96,7 @@ export default function ConfiguracionTab() {
             <p className="text-sm text-muted-foreground">Cargando…</p>
           ) : (
             <div className="flex flex-wrap items-end gap-3">
-              <div className="min-w-[220px] flex-1">
+              <div className="w-full min-w-0 flex-1 sm:w-auto sm:min-w-[220px]">
                 <CanalNotificacionSelect
                   value={perfil.canalNotificacion}
                   onChange={handleCanalChange}

@@ -64,7 +64,7 @@ function FormularioDireccion({ inicial, esNueva, guardando, onCancelar, onGuarda
               onChange={handleChange("observaciones")}
             />
           </div>
-          <label className="flex items-center gap-2 text-sm text-foreground">
+          <label className="flex min-h-10 items-center gap-2 text-sm text-foreground md:min-h-0">
             <input
               type="checkbox"
               className="h-4 w-4 rounded border-input"
@@ -248,6 +248,7 @@ export default function DireccionesTab() {
                   type="button"
                   variant="secondary"
                   size="sm"
+                  className="h-10 md:h-8"
                   disabled={Boolean(formulario)}
                   onClick={() => abrirEdicion(direccion)}
                 >
@@ -257,6 +258,7 @@ export default function DireccionesTab() {
                   type="button"
                   variant="ghost"
                   size="sm"
+                  className="h-10 md:h-8"
                   loading={borrandoId === direccion.id}
                   disabled={borrandoId !== null}
                   onClick={() => eliminar(direccion)}

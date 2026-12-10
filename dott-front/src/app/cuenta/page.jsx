@@ -83,8 +83,8 @@ function CuentaContenido() {
                 onClick={() => cambiarSeccion(seccion.id)}
                 className={
                   seccionActiva === seccion.id
-                    ? "border-b-2 border-red-950 px-4 py-3 text-sm font-medium text-red-950"
-                    : "border-b-2 border-transparent px-4 py-3 text-sm font-medium text-muted-foreground hover:border-red-200 hover:text-red-900"
+                    ? "whitespace-nowrap border-b-2 border-red-950 px-4 py-3 text-sm font-medium text-red-950"
+                    : "whitespace-nowrap border-b-2 border-transparent px-4 py-3 text-sm font-medium text-muted-foreground hover:border-red-200 hover:text-red-900"
                 }
               >
                 {seccion.label}
