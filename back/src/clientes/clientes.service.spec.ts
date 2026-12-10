@@ -1,6 +1,7 @@
 import { BadRequestException, NotFoundException } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import { getDataSourceToken, getRepositoryToken } from "@nestjs/typeorm";
+import { FindOperator } from "typeorm";
 import {
   ClientesService,
   MAX_DIRECCIONES_POR_CLIENTE,
@@ -86,9 +87,14 @@ class RepositorioEnMemoria<T extends Record<string, any>> {
     return qb;
   });
 
+  /** Igualdad, o pertenencia si el valor es un `In(...)` de TypeORM. */
   private filtrar(where: Partial<T> = {}): T[] {
     return this.filas.filter((fila) =>
-      Object.entries(where).every(([k, v]) => fila[k] === v)
+      Object.entries(where).every(([k, v]) =>
+        v instanceof FindOperator && v.type === "in"
+          ? (v.value as unknown[]).includes(fila[k])
+          : fila[k] === v
+      )
     );
   }
 
@@ -220,6 +226,44 @@ describe("ClientesService", () => {
         nombre: "Ana",
       });
       expect(clientes.findOne).toHaveBeenCalledWith({ where: { sub: SUB_B } });
+    });
+  });
+
+  describe("obtenerPerfiles (listado de administración)", () => {
+    // CA-5: el listado de admin muestra nombre y apellido de cada cliente, en una consulta.
+    it("CA-5: devuelve los perfiles pedidos en una sola consulta, sin repetir subs", async () => {
+      await service.guardarPerfil(SUB_A, perfilValido);
+      await service.guardarPerfil(SUB_B, { ...perfilValido, nombre: "Beto" });
+      await service.guardarPerfil("auth0|otro", {
+        ...perfilValido,
+        nombre: "Otro",
+      });
+      clientes.find.mockClear();
+
+      const perfiles = await service.obtenerPerfiles([SUB_A, SUB_B, SUB_A]);
+
+      expect(clientes.find).toHaveBeenCalledTimes(1);
+      expect([...perfiles.keys()].sort()).toEqual([SUB_A, SUB_B]);
+      expect(perfiles.get(SUB_A)).toEqual(perfilValido);
+      expect(perfiles.get(SUB_B)?.nombre).toBe("Beto");
+    });
+
+    // CA-5: un cliente sin perfil guardado no aparece; quien llama decide el vacío.
+    it("CA-5: omite los subs sin perfil guardado", async () => {
+      await service.guardarPerfil(SUB_A, perfilValido);
+
+      const perfiles = await service.obtenerPerfiles([SUB_A, SUB_B]);
+
+      expect(perfiles.has(SUB_B)).toBe(false);
+      expect(perfiles.size).toBe(1);
+    });
+
+    // CA-5: sin subs no consulta la base.
+    it("CA-5: con la lista vacía no consulta", async () => {
+      const perfiles = await service.obtenerPerfiles([]);
+
+      expect(perfiles.size).toBe(0);
+      expect(clientes.find).not.toHaveBeenCalled();
     });
   });
 

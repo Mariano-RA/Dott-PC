@@ -10,11 +10,21 @@ import { ProductosService } from "../productos/producto.service";
 import { ProductoParaAgente } from "../productos/producto-para-agente";
 import { CrearPedidoDto, ItemPedidoDto } from "./dto/crear-pedido.dto";
 import {
+  CambiarEstadoDto,
+  LIMITE_POR_DEFECTO,
+  ListarPedidosAdminQuery,
+  PAGINA_POR_DEFECTO,
+} from "./dto/admin-pedidos.dto";
+import {
+  HistorialItemAdmin,
   HistorialItemResponse,
+  ListadoPedidosAdmin,
+  PedidoAdminDetalle,
   PedidoDetalle,
   PedidoItemResponse,
   PedidoResumen,
 } from "./dto/pedido-response.dto";
+import { motivoTransicionInvalida } from "./transiciones-estado";
 import {
   DireccionEnvio,
   ESTADO_INICIAL,
@@ -32,8 +42,10 @@ const MENSAJE_PEDIDO_NO_ENCONTRADO = "Pedido no encontrado";
 type ItemValuado = Omit<PedidoItem, "id" | "pedidoId" | "pedido">;
 
 /**
- * Pedidos del cliente (C7-C9). El dueño es siempre el `sub` del token: un pedido de otro
- * cliente se comporta como inexistente (404, D10).
+ * Pedidos del cliente (C7-C9) y su administración (C10-C12). En los métodos de cliente el
+ * dueño es siempre el `sub` del token: un pedido de otro cliente se comporta como inexistente
+ * (404, D10). Los métodos `*Admin` y `cambiarEstado` ven todos los pedidos; el permiso lo
+ * controla `PedidosAdminController`.
  *
  * Al crear, el cliente solo aporta `productoId` y `cantidad`; los precios salen del catálogo
  * con la misma regla que ve el cliente (`ProductosService.findParaAgentePorIds`, D2).
@@ -130,6 +142,118 @@ export class PedidosService {
       throw new NotFoundException(MENSAJE_PEDIDO_NO_ENCONTRADO);
     }
     return aPedidoDetalle(pedido);
+  }
+
+  /**
+   * C10: pedidos de todos los clientes, más nuevos primero, filtrados por estado y paginados
+   * en la base. Los nombres salen de `Clientes` en una sola consulta para toda la página.
+   */
+  async listarPedidosAdmin(
+    query: ListarPedidosAdminQuery
+  ): Promise<ListadoPedidosAdmin> {
+    const page = query.page ?? PAGINA_POR_DEFECTO;
+    const limit = query.limit ?? LIMITE_POR_DEFECTO;
+    const [pedidos, total] = await this.pedidos.findAndCount({
+      select: {
+        id: true,
+        clienteSub: true,
+        creadoEn: true,
+        estado: true,
+        modalidadEntrega: true,
+        total: true,
+        items: { id: true },
+      },
+      where: query.estado ? { estado: query.estado } : {},
+      relations: { items: true },
+      order: { creadoEn: "DESC", id: "DESC" },
+      skip: (page - 1) * limit,
+      take: limit,
+    });
+
+    const perfiles = await this.clientesService.obtenerPerfiles(
+      pedidos.map((pedido) => pedido.clienteSub)
+    );
+    const items = pedidos.map((pedido) => {
+      const perfil = perfiles.get(pedido.clienteSub);
+      return {
+        ...aPedidoResumen(pedido),
+        clienteNombre: perfil?.nombre ?? "",
+        clienteApellido: perfil?.apellido ?? "",
+      };
+    });
+    return { items, total, page, limit };
+  }
+
+  /** C11: cualquier pedido, con los datos del cliente y el historial con auditoría (D14). */
+  async obtenerPedidoAdmin(id: number): Promise<PedidoAdminDetalle> {
+    const pedido = await this.pedidos.findOne({
+      where: { id },
+      relations: { items: true, historial: true },
+      order: { items: { id: "ASC" }, historial: { fecha: "ASC", id: "ASC" } },
+    });
+    if (!pedido) {
+      throw new NotFoundException(MENSAJE_PEDIDO_NO_ENCONTRADO);
+    }
+    const perfil = await this.clientesService.obtenerPerfil(pedido.clienteSub);
+    return {
+      ...aPedidoDetalle(pedido),
+      cliente: {
+        nombre: perfil.nombre,
+        apellido: perfil.apellido,
+        telefono: perfil.telefono,
+        sub: pedido.clienteSub,
+      },
+      historial: (pedido.historial ?? []).map(aHistorialItemAdmin),
+    };
+  }
+
+  /**
+   * C12. Valida la transición contra D3 y la modalidad, actualiza el estado y agrega una fila
+   * al historial con el estado anterior y quién hizo el cambio (D14), todo en una transacción.
+   *
+   * La fila del pedido se lee con `SELECT ... FOR UPDATE`: si dos admins cambian el mismo pedido
+   * a la vez, el segundo espera y valida contra el estado que dejó el primero (y recibe 400 si
+   * su transición ya no corresponde), en vez de pisarlo.
+   */
+  async cambiarEstado(
+    id: number,
+    dto: CambiarEstadoDto,
+    usuarioSub: string
+  ): Promise<PedidoAdminDetalle> {
+    await this.dataSource.transaction(async (em) => {
+      const pedidosRepo = em.getRepository(Pedido);
+      const pedido = await pedidosRepo.findOne({
+        where: { id },
+        lock: { mode: "pessimistic_write" },
+      });
+      if (!pedido) {
+        throw new NotFoundException(MENSAJE_PEDIDO_NO_ENCONTRADO);
+      }
+
+      const motivo = motivoTransicionInvalida(
+        pedido.estado,
+        dto.estado,
+        pedido.modalidadEntrega
+      );
+      if (motivo) {
+        throw new BadRequestException(motivo);
+      }
+
+      const ahora = new Date();
+      await pedidosRepo.update(
+        { id },
+        { estado: dto.estado, actualizadoEn: ahora }
+      );
+      await em.getRepository(PedidoHistorial).insert({
+        pedidoId: id,
+        estado: dto.estado,
+        estadoAnterior: pedido.estado,
+        usuarioSub,
+        nota: dto.nota ? dto.nota : null,
+        fecha: ahora,
+      });
+    });
+    return this.obtenerPedidoAdmin(id);
   }
 
   /**
@@ -258,6 +382,15 @@ function aHistorialItemResponse(fila: PedidoHistorial): HistorialItemResponse {
     estado: fila.estado,
     fecha: aIso(fila.fecha),
     nota: fila.nota ?? null,
+  };
+}
+
+/** Vista del admin: suma `estadoAnterior` y `usuarioSub` (D14). */
+function aHistorialItemAdmin(fila: PedidoHistorial): HistorialItemAdmin {
+  return {
+    ...aHistorialItemResponse(fila),
+    estadoAnterior: fila.estadoAnterior ?? null,
+    usuarioSub: fila.usuarioSub,
   };
 }
 

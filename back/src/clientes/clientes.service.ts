@@ -4,7 +4,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { InjectDataSource, InjectRepository } from "@nestjs/typeorm";
-import { DataSource, EntityManager, Repository } from "typeorm";
+import { DataSource, EntityManager, In, Repository } from "typeorm";
 import {
   CANAL_NOTIFICACION_POR_DEFECTO,
   Cliente,
@@ -39,6 +39,21 @@ export class ClientesService {
   async obtenerPerfil(sub: string): Promise<PerfilResponse> {
     const cliente = await this.clientes.findOne({ where: { sub } });
     return aPerfilResponse(cliente);
+  }
+
+  /**
+   * Perfiles de varios clientes en una sola consulta (para listados de administración).
+   * Un `sub` sin perfil guardado no aparece en el mapa: quien lo usa decide el valor vacío.
+   */
+  async obtenerPerfiles(subs: string[]): Promise<Map<string, PerfilResponse>> {
+    const unicos = Array.from(new Set(subs));
+    if (unicos.length === 0) {
+      return new Map();
+    }
+    const clientes = await this.clientes.find({ where: { sub: In(unicos) } });
+    return new Map(
+      clientes.map((cliente) => [cliente.sub, aPerfilResponse(cliente)])
+    );
   }
 
   async guardarPerfil(
