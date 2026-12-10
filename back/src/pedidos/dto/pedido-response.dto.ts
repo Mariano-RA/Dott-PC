@@ -1,8 +1,5 @@
-import {
-  DireccionEnvio,
-  EstadoPedido,
-  ModalidadEntrega,
-} from "../entities/pedido.entity";
+import { DireccionEnvio } from "../entities/pedido.entity";
+import { EstadoPedido, ModalidadEntrega } from "../entities/pedido.constants";
 
 /** `PedidoResumen` de C8. */
 export interface PedidoResumen {

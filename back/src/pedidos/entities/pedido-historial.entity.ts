@@ -6,7 +6,8 @@ import {
   ManyToOne,
   PrimaryGeneratedColumn,
 } from "typeorm";
-import { ESTADOS_PEDIDO, EstadoPedido, Pedido } from "./pedido.entity";
+import { ESTADOS_PEDIDO, EstadoPedido } from "./pedido.constants";
+import { Pedido } from "./pedido.entity";
 
 /**
  * Una fila por cambio de estado (C13, tabla `PedidoHistorial`; D7, D14). Solo se inserta.
