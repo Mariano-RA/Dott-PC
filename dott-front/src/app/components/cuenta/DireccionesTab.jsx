@@ -248,6 +248,7 @@ export default function DireccionesTab() {
                   type="button"
                   variant="secondary"
                   size="sm"
+                  className="h-10 md:h-8"
                   disabled={Boolean(formulario)}
                   onClick={() => abrirEdicion(direccion)}
                 >
@@ -257,6 +258,7 @@ export default function DireccionesTab() {
                   type="button"
                   variant="ghost"
                   size="sm"
+                  className="h-10 md:h-8"
                   loading={borrandoId === direccion.id}
                   disabled={borrandoId !== null}
                   onClick={() => eliminar(direccion)}

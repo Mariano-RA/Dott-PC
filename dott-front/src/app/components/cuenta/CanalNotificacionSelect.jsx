@@ -6,7 +6,7 @@ import { CANALES_NOTIFICACION } from "./cuentaApi";
 
 /** Mismos estilos que `@/components/ui/input` (Tailwind + tokens del proyecto). */
 const SELECT_CLASSES =
-  "w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-sm transition-all duration-150 ease-standard focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50";
+  "h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground shadow-sm transition-all duration-150 ease-standard focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50";
 
 /** Selector del canal de aviso (D8a): lo usan "Datos personales" y "Configuración". */
 export default function CanalNotificacionSelect({
