@@ -38,7 +38,7 @@ function PedidoResumen({ pedido }) {
             </span>
             <Link
               href={`/cuenta/pedidos/${pedido.id}`}
-              className="text-sm font-medium text-red-950 hover:underline"
+              className="inline-flex min-h-10 items-center text-sm font-medium text-red-950 hover:underline md:min-h-0"
             >
               Ver detalle
             </Link>

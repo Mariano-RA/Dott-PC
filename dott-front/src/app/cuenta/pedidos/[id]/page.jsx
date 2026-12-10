@@ -69,8 +69,8 @@ function ListaItems({ items }) {
             key={`${item.productoId}-${index}`}
             className="rounded-md border border-border p-3"
           >
-            <p className="text-sm font-medium text-foreground">{item.producto}</p>
-            <p className="text-sm text-muted-foreground">{item.proveedor}</p>
+            <p className="break-words text-sm font-medium text-foreground">{item.producto}</p>
+            <p className="break-words text-sm text-muted-foreground">{item.proveedor}</p>
             <dl className="mt-2 space-y-1 text-sm">
               <div className="flex items-center justify-between gap-3">
                 <dt className="text-muted-foreground">Cantidad</dt>

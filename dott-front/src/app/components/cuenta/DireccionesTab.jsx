@@ -64,7 +64,7 @@ function FormularioDireccion({ inicial, esNueva, guardando, onCancelar, onGuarda
               onChange={handleChange("observaciones")}
             />
           </div>
-          <label className="flex items-center gap-2 text-sm text-foreground">
+          <label className="flex min-h-10 items-center gap-2 text-sm text-foreground md:min-h-0">
             <input
               type="checkbox"
               className="h-4 w-4 rounded border-input"
