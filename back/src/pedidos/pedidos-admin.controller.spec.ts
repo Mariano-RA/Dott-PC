@@ -11,6 +11,7 @@ import * as request from "supertest";
 import { AuthorizationGuard } from "../authTest/authorization.guard";
 import { PermissionGuard } from "../authTest/permission.guard";
 import { PedidosAdminController } from "./pedidos-admin.controller";
+import { PedidosModule } from "./pedidos.module";
 import { PedidosService } from "./pedidos.service";
 
 const RUTAS: Array<["get" | "patch", string]> = [
@@ -80,6 +81,13 @@ describe("PedidosAdminController (HTTP)", () => {
 
   beforeEach(() => jest.clearAllMocks());
   afterEach(async () => app?.close());
+
+  // CA-12: el módulo que importa AppModule expone las rutas de administración.
+  it("CA-12: PedidosModule registra PedidosAdminController", () => {
+    expect(Reflect.getMetadata("controllers", PedidosModule)).toContain(
+      PedidosAdminController
+    );
+  });
 
   // CA-5: cada handler exige manage:pedidos (PermissionGuard lee el permiso del handler).
   it("CA-5: cada ruta declara los dos guards y el permiso manage:pedidos", () => {
