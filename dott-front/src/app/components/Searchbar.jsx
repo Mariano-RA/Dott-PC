@@ -11,7 +11,14 @@ const Searchbar = () => {
   // CA-12: al entrar a /products/keywords/... el campo muestra lo que se buscó.
   const keywordFromPath = useMemo(() => {
     const match = pathname?.match(/^\/products\/keywords\/(.+)$/);
-    return match ? decodeURIComponent(match[1]) : "";
+    if (!match) return "";
+
+    // CA-8: si la URL tiene un `%` mal formado, decodeURIComponent lanza; usamos el texto crudo.
+    try {
+      return decodeURIComponent(match[1]);
+    } catch {
+      return match[1];
+    }
   }, [pathname]);
 
   const [searchValue, setSearchValue] = useState(keywordFromPath);
