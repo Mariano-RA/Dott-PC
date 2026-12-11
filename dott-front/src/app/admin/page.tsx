@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Alert from "../components/Alert";
+import SectionTabs, { ADMIN_TABS } from "../components/SectionTabs";
 import { Badge, Button, Card, CardContent, Input } from "@/components/ui";
 import { useAdminDolar } from "./hooks/useAdminDolar";
 import { useCanAccessAdmin } from "@/hooks/useCanAccessAdmin";
@@ -11,6 +11,15 @@ import { api } from "@/constants/routes";
 import { fetchJson, isApiError } from "@/lib/http/fetchJson";
 
 const IS_LOCAL_AUTH_BYPASS = process.env.NEXT_PUBLIC_LOCAL_DEV_AUTH_BYPASS === "true";
+
+type AdminTabId = "proveedores" | "calculadora" | "dolar" | "categorias" | "logs";
+
+/** D8: ids válidos de `?tab=` en /admin; "Pedidos" vive en su propia ruta. */
+const ADMIN_TAB_IDS = ADMIN_TABS.filter((tab) => tab.id !== "pedidos").map((tab) => tab.id);
+
+function esTabAdminValida(tab: string | null): tab is AdminTabId {
+  return tab != null && ADMIN_TAB_IDS.includes(tab);
+}
 
 async function fileToBase64Async(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -55,6 +64,7 @@ function capitalizeLabel(s: string): string {
 function AdminPage() {
   const { canAccess, pending: authPending } = useCanAccessAdmin();
   const router = useRouter();
+  const searchParams = useSearchParams();
 
   const [providerToUpload, setProviderToUpload] = useState("");
   const [providerToDelete, setProviderToDelete] = useState("");
@@ -338,7 +348,10 @@ function AdminPage() {
     }
   }, [providerToUpload, manualUploadProviderOptions]);
 
-  const [activeTab, setActiveTab] = useState<"proveedores" | "calculadora" | "dolar" | "categorias" | "logs">("proveedores");
+  const tabParam = searchParams.get("tab");
+  const [activeTab, setActiveTab] = useState<AdminTabId>(
+    esTabAdminValida(tabParam) ? tabParam : "proveedores"
+  );
   const [calculatorGatewayTab, setCalculatorGatewayTab] = useState<string>("tacataca");
 
   /** Categorías nuevas (sin mapear en DB) agrupadas por proveedor. */
@@ -1109,38 +1122,19 @@ function AdminPage() {
           </Card>
         ) : null}
 
-        <div className="border-b border-border">
-          <nav className="-mb-px flex gap-1 overflow-x-auto" aria-label="Pestañas">
-            {(
-              [
-                { id: "proveedores" as const, label: "Proveedores y listados" },
-                { id: "calculadora" as const, label: "Calculadora" },
-                { id: "dolar" as const, label: "Dólar" },
-                { id: "categorias" as const, label: "Categorías nuevas" },
-                { id: "logs" as const, label: "Logs" },
-              ] as const
-            ).map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id)}
-                className={
-                  activeTab === tab.id
-                    ? "shrink-0 whitespace-nowrap border-b-2 border-red-950 px-4 py-3 text-sm font-medium text-red-950"
-                    : "shrink-0 whitespace-nowrap border-b-2 border-transparent px-4 py-3 text-sm font-medium text-muted-foreground hover:border-red-200 hover:text-red-900"
+        <SectionTabs
+          ariaLabel="Pestañas"
+          activeId={activeTab}
+          items={ADMIN_TABS.map((tab) =>
+            tab.id === "pedidos"
+              ? { id: tab.id, label: tab.label, href: "/admin/pedidos" }
+              : {
+                  id: tab.id,
+                  label: tab.label,
+                  onClick: () => setActiveTab(tab.id as AdminTabId),
                 }
-              >
-                {tab.label}
-              </button>
-            ))}
-            <Link
-              href="/admin/pedidos"
-              className="shrink-0 whitespace-nowrap border-b-2 border-transparent px-4 py-3 text-sm font-medium text-muted-foreground hover:border-red-200 hover:text-red-900"
-            >
-              Pedidos
-            </Link>
-          </nav>
-        </div>
+          )}
+        />
 
         {activeTab === "proveedores" && (
           <>
@@ -2001,4 +1995,16 @@ function AdminPage() {
   );
 }
 
-export default AdminPage;
+export default function AdminPageRoute() {
+  return (
+    <Suspense
+      fallback={
+        <div className="container-page py-8 md:py-10">
+          <p>Cargando configuración...</p>
+        </div>
+      }
+    >
+      <AdminPage />
+    </Suspense>
+  );
+}

@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import Alert from "@/app/components/Alert";
+import SectionTabs, { ADMIN_TABS } from "@/app/components/SectionTabs";
 import { Badge, Button, Card, CardContent } from "@/components/ui";
 import { useCanAccessAdmin } from "@/hooks/useCanAccessAdmin";
 import { formatARS } from "@/lib/formatters";
@@ -182,15 +182,20 @@ function AdminPedidosPage() {
   return (
     <div className="container-page py-8 md:py-10">
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <Badge variant="danger">Admin</Badge>
-            <h1>Pedidos</h1>
-          </div>
-          <Link href="/admin" className="text-sm font-medium text-red-700 hover:text-red-600">
-            ← Volver a gestión
-          </Link>
+        <div className="flex flex-wrap items-center gap-3">
+          <Badge variant="danger">Admin</Badge>
+          <h1>Pedidos</h1>
         </div>
+
+        <SectionTabs
+          ariaLabel="Pestañas"
+          activeId="pedidos"
+          items={ADMIN_TABS.map((tab) =>
+            tab.id === "pedidos"
+              ? { id: tab.id, label: tab.label }
+              : { id: tab.id, label: tab.label, href: `/admin?tab=${tab.id}` }
+          )}
+        />
 
         <Card>
           <CardContent className="space-y-4 px-4 py-5 md:px-6">
