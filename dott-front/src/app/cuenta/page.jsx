@@ -11,6 +11,7 @@ import DatosPersonalesTab from "@/app/components/cuenta/DatosPersonalesTab";
 import DireccionesTab from "@/app/components/cuenta/DireccionesTab";
 import PedidosTab from "@/app/components/cuenta/PedidosTab";
 import ConfiguracionTab from "@/app/components/cuenta/ConfiguracionTab";
+import SectionTabs from "@/app/components/SectionTabs";
 
 const IS_LOCAL_AUTH_BYPASS = process.env.NEXT_PUBLIC_LOCAL_DEV_AUTH_BYPASS === "true";
 
@@ -74,24 +75,15 @@ function CuentaContenido() {
           {user?.email ? <p className="text-sm text-muted-foreground">{user.email}</p> : null}
         </div>
 
-        <div className="border-b border-border">
-          <nav className="-mb-px flex flex-wrap gap-1" aria-label="Secciones de Mi cuenta">
-            {SECCIONES.map((seccion) => (
-              <button
-                key={seccion.id}
-                type="button"
-                onClick={() => cambiarSeccion(seccion.id)}
-                className={
-                  seccionActiva === seccion.id
-                    ? "whitespace-nowrap border-b-2 border-red-950 px-4 py-3 text-sm font-medium text-red-950"
-                    : "whitespace-nowrap border-b-2 border-transparent px-4 py-3 text-sm font-medium text-muted-foreground hover:border-red-200 hover:text-red-900"
-                }
-              >
-                {seccion.label}
-              </button>
-            ))}
-          </nav>
-        </div>
+        <SectionTabs
+          ariaLabel="Secciones de Mi cuenta"
+          activeId={seccionActiva}
+          items={SECCIONES.map((seccion) => ({
+            id: seccion.id,
+            label: seccion.label,
+            onClick: () => cambiarSeccion(seccion.id),
+          }))}
+        />
 
         {seccionActiva === "datos" ? <DatosPersonalesTab /> : null}
         {seccionActiva === "direcciones" ? <DireccionesTab /> : null}
