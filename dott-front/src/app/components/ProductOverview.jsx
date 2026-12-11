@@ -173,7 +173,8 @@ export default function ProductOverview({ action, close, product }) {
               leaveFrom="opacity-100 translate-y-0 md:scale-100"
               leaveTo="opacity-0 translate-y-4 md:translate-y-0 md:scale-95"
             >
-              <Dialog.Panel className="flex w-full transform text-left text-base transition md:my-8 md:max-w-3xl md:px-4 lg:max-w-5xl">
+              {/* CA-6: `transform` solo en escritorio. En móvil, un ancestro con transform pasa a ser el bloque contenedor de los descendientes `fixed`, y la barra inferior dejaría de anclarse al pie del viewport. */}
+              <Dialog.Panel className="flex w-full text-left text-base transition md:transform md:my-8 md:max-w-3xl md:px-4 lg:max-w-5xl">
                 <div className="relative flex w-full flex-col overflow-hidden rounded-xl border border-red-100 bg-white shadow-2xl">
                   <button
                     type="button"
@@ -364,7 +365,7 @@ export default function ProductOverview({ action, close, product }) {
                     </div>
                   </div>
 
-                  {/* CA-6: barra inferior fija en teléfono con precio y "Agregar al carrito" */}
+                  {/* CA-6: barra inferior fija al pie del viewport en teléfono (position:fixed, anclada a la ventana porque el panel no lleva `transform` en móvil). `pb-24` del contenido le deja lugar. */}
                   <div className="fixed inset-x-0 bottom-0 z-[60] flex items-center gap-3 border-t border-red-200 bg-white px-5 py-3 shadow-[0_-6px_14px_-8px_rgba(15,23,42,0.25)] md:hidden">
                     <div className="flex flex-col">
                       <b className="text-lg font-bold text-red-950">{formatARS(product?.precioEfectivo)}</b>
