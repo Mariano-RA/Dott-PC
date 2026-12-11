@@ -2,14 +2,32 @@
 
 import { Fragment, useState, useEffect, useRef } from "react";
 import { Transition } from "@headlessui/react";
-import { XMarkIcon } from "@heroicons/react/24/outline";
+import {
+  ExclamationTriangleIcon,
+  ShoppingCartIcon,
+  XMarkIcon,
+} from "@heroicons/react/24/outline";
 import CartCard from "./CartCard";
 import Alert from "./Alert";
 import { useCartData } from "./hooks/useCartData";
+import { api } from "@/constants/routes";
 
 export interface CartProps {
   action: boolean;
   handleCloseCart: (open: boolean) => void;
+}
+
+/** Fila en solo lectura de un dato del perfil (D14). */
+function ClientRow({ label, value }: { label: string; value?: string }) {
+  const texto = String(value ?? "").trim();
+  return (
+    <div className="flex items-center justify-between gap-3 border-b border-neutral-200 py-1.5 text-sm last:border-b-0">
+      <dt className="text-neutral-500">{label}</dt>
+      <dd className={texto ? "font-semibold text-neutral-900" : "text-neutral-400"}>
+        {texto || "Sin cargar"}
+      </dd>
+    </div>
+  );
 }
 
 export default function Cart({ action, handleCloseCart }: CartProps) {
@@ -20,10 +38,9 @@ export default function Cart({ action, handleCloseCart }: CartProps) {
     productCart,
     totalCart,
     displayPlans,
-    clientName,
-    setClientName,
-    clientWsp,
-    setClientWsp,
+    perfil,
+    perfilCompleto,
+    perfilCargando,
     modalidad,
     setModalidad,
     direcciones,
@@ -41,6 +58,19 @@ export default function Cart({ action, handleCloseCart }: CartProps) {
     setOpen(false);
     handleCloseCart(false);
   };
+
+  // D14/D16: a dónde volver tras el login (conserva el carrito en localStorage).
+  const [returnTo, setReturnTo] = useState("");
+  useEffect(() => {
+    setReturnTo(`${window.location.pathname}${window.location.search}`);
+  }, []);
+  const returnToParam = encodeURIComponent(returnTo);
+  const loginUrl = `${api.auth.login}?returnTo=${returnToParam}`;
+  // Auth0 (SDK v4) reenvía `screen_hint` en la URL de autorización: abre el registro sin tocar la configuración.
+  const signupUrl = `${api.auth.login}?screen_hint=signup&returnTo=${returnToParam}`;
+
+  const enviarDeshabilitado =
+    sending || isLoadingUser || !isAuthenticated || !perfilCompleto;
 
   useEffect(() => {
     if (action) setOpen(true);
@@ -114,26 +144,36 @@ export default function Cart({ action, handleCloseCart }: CartProps) {
 
                       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6">
                         {!productCart?.length ? (
-                          <div className="rounded-xl border border-red-100 bg-gradient-to-b from-red-50 to-white p-8 text-center">
-                            <p className="text-base font-semibold text-red-950">Tu carrito esta vacio</p>
-                            <p className="mt-2 text-sm text-neutral-600">
-                              Agrega productos para ver el resumen y enviar tu pedido.
+                          <div className="flex flex-col items-center gap-3 rounded-xl border border-red-100 bg-gradient-to-b from-red-50 to-white p-8 text-center">
+                            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white text-red-700">
+                              <ShoppingCartIcon className="h-6 w-6" aria-hidden="true" />
+                            </span>
+                            <p className="text-base font-semibold text-red-950">
+                              Tu carrito está vacío
                             </p>
+                            <p className="text-sm text-neutral-600">
+                              Agregá productos para ver el resumen y enviar tu pedido.
+                            </p>
+                            <button
+                              type="button"
+                              onClick={closeCart}
+                              className="mt-1 inline-flex min-h-[40px] items-center justify-center rounded-md bg-red-950 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-red-900 focus:outline-none focus:ring-2 focus:ring-red-600 focus:ring-offset-2"
+                            >
+                              Seguir comprando
+                            </button>
                           </div>
                         ) : (
                           <ul role="list" className="divide-y divide-neutral-200">
                             {productCart.map((product) => (
-                              <li
-                                key={product.id}
-                                className="py-4 transition-colors hover:bg-red-50/30"
-                              >
-                                <CartCard product={product} subTotalProduct={undefined} removeFromArr={undefined} />
+                              <li key={product.id}>
+                                <CartCard product={product} />
                               </li>
                             ))}
                           </ul>
                         )}
                       </div>
 
+                      {productCart?.length ? (
                       <div className="shrink-0 border-t border-red-100 bg-white px-4 py-4 sm:px-6">
                         <div className="flex justify-between text-base font-semibold text-neutral-900">
                           <p>Subtotal</p>
@@ -167,40 +207,65 @@ export default function Cart({ action, handleCloseCart }: CartProps) {
                         </details>
                         <p className="text-xs text-neutral-600">Gastos de envío calculados al pagar.</p>
 
-                        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                          <div>
-                            <label
-                              htmlFor="cliente_nombre"
-                              className="block text-sm font-medium text-neutral-800"
-                            >
-                              Tu Nombre
-                            </label>
-                            <input
-                              id="cliente_nombre"
-                              className="mt-1 w-full rounded-md border border-neutral-300 p-2 text-red-950 focus:outline-none focus:ring-2 focus:ring-red-600 focus:ring-offset-2"
-                              type="text"
-                              value={clientName}
-                              onChange={(e) => setClientName(e.target.value)}
-                              placeholder="Nombre"
-                            />
+                        {isLoadingUser ? (
+                          <p className="mt-3 text-xs text-neutral-500">Cargando tus datos…</p>
+                        ) : !isAuthenticated ? (
+                          <div className="mt-3 rounded-md border border-neutral-200 bg-neutral-50 p-3">
+                            <p className="text-sm text-neutral-700">
+                              <span className="font-semibold">
+                                Iniciá sesión o registrate para continuar.
+                              </span>{" "}
+                              Tu carrito se conserva.
+                            </p>
+                            <div className="mt-2 flex gap-2">
+                              <a
+                                href={loginUrl}
+                                className="flex min-h-[40px] flex-1 items-center justify-center rounded-md bg-red-950 px-3 py-2 text-sm font-medium text-white hover:bg-red-900 focus:outline-none focus:ring-2 focus:ring-red-600 focus:ring-offset-2"
+                              >
+                                Iniciar sesión
+                              </a>
+                              <a
+                                href={signupUrl}
+                                className="flex min-h-[40px] flex-1 items-center justify-center rounded-md border border-red-200 bg-white px-3 py-2 text-sm font-medium text-red-900 hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-red-600 focus:ring-offset-2"
+                              >
+                                Registrarme
+                              </a>
+                            </div>
                           </div>
-                          <div>
-                            <label
-                              htmlFor="cliente_wsp"
-                              className="block text-sm font-medium text-neutral-800"
+                        ) : (
+                          <div className="mt-3">
+                            <p className="text-sm font-semibold text-neutral-900">Tus datos</p>
+                            <dl className="mt-1">
+                              <ClientRow label="Nombre" value={perfil?.nombre} />
+                              <ClientRow label="Apellido" value={perfil?.apellido} />
+                              <ClientRow label="Teléfono" value={perfil?.telefono} />
+                            </dl>
+                            <a
+                              href="/cuenta?tab=datos"
+                              className="mt-1 inline-block text-sm font-medium text-red-700 hover:text-red-600"
                             >
-                              Tu WhatsApp
-                            </label>
-                            <input
-                              id="cliente_wsp"
-                              className="mt-1 w-full rounded-md border border-neutral-300 p-2 text-red-950 focus:outline-none focus:ring-2 focus:ring-red-600 focus:ring-offset-2"
-                              type="text"
-                              value={clientWsp}
-                              onChange={(e) => setClientWsp(e.target.value)}
-                              placeholder="Telefono"
-                            />
+                              Editar en Mi cuenta
+                            </a>
+                            {!perfilCompleto && !perfilCargando ? (
+                              <div className="mt-3 flex items-start gap-2 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-900">
+                                <ExclamationTriangleIcon
+                                  className="mt-0.5 h-4 w-4 shrink-0 text-red-700"
+                                  aria-hidden="true"
+                                />
+                                <span>
+                                  Completá tu perfil en{" "}
+                                  <a
+                                    href="/cuenta?tab=datos"
+                                    className="font-medium underline"
+                                  >
+                                    Mi cuenta
+                                  </a>{" "}
+                                  para enviar el pedido.
+                                </span>
+                              </div>
+                            ) : null}
                           </div>
-                        </div>
+                        )}
 
                         <div className="mt-4 space-y-2">
                           <p className="text-sm font-medium text-neutral-800">Entrega</p>
@@ -264,16 +329,10 @@ export default function Cart({ action, handleCloseCart }: CartProps) {
                           ) : null}
                         </div>
 
-                        {!isLoadingUser && !isAuthenticated ? (
-                          <p className="mt-3 text-xs text-neutral-600">
-                            Para confirmar el pedido tenés que iniciar sesión; tu carrito se conserva.
-                          </p>
-                        ) : null}
-
                         <button
                           type="button"
-                          disabled={sending}
-                          className="mt-4 flex w-full items-center justify-center rounded-md border border-transparent bg-red-950 px-6 py-3 text-base font-medium text-white shadow-sm hover:bg-red-900 disabled:cursor-not-allowed disabled:opacity-60"
+                          disabled={enviarDeshabilitado}
+                          className="mt-4 flex min-h-[48px] w-full items-center justify-center rounded-md border border-transparent bg-red-950 px-6 py-3 text-base font-medium text-white shadow-sm hover:bg-red-900 disabled:cursor-not-allowed disabled:opacity-60"
                           onClick={handlePresupuesto}
                         >
                           {sending ? "Creando pedido…" : "Enviar pedido"}
@@ -292,6 +351,7 @@ export default function Cart({ action, handleCloseCart }: CartProps) {
                           </p>
                         </div>
                       </div>
+                      ) : null}
                     </div>
                   </div>
                 </Transition.Child>

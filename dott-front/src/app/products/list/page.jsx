@@ -62,6 +62,7 @@ const Page = () => {
               proveedor={filterProveedor}
               onProveedorChange={handleProveedorChange}
               activeFilters={activeFilters}
+              totalResults={totalResults}
             />
 
             {loading ? (showTypeGrid ? <ProductsGridSkeleton /> : <ProductsTableSkeleton />) : null}

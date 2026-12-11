@@ -90,7 +90,7 @@ const Page = ({ params }) => {
 
             {!loading && !error && products.length === 0 ? (
               <ProductsEmptyState
-                title="No hay resultados para tu busqueda"
+                title={`Sin resultados para "${keywordsParam}"`}
                 description={
                   warnings?.some((w) => w?.code === "PROVIDER_EMPTY")
                     ? "Este proveedor no tiene productos cargados (o la importación falló / todavía no terminó)."

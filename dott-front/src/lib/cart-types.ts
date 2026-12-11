@@ -8,6 +8,8 @@ export interface CartItem {
   producto: string;
   precioEfectivo: number;
   proveedor: string;
+  /** Código del proveedor; presente si el ítem se agregó desde el listado (para la miniatura). */
+  codigo?: string;
   /** Opcional: planes de cuotas desde el listado */
   precioCuotas?: Array<{ CantidadCuotas?: number; Total?: number }>;
 }

@@ -41,10 +41,10 @@ const Quantity = ({ quantity, handleQuantity }) => {
   }, [cantidad, setCantidad]);
 
   return (
-    <div className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-white p-1 shadow-sm">
+    <div className="inline-flex items-center overflow-hidden rounded-md border border-red-200 bg-white shadow-sm">
       <button
         type="button"
-        className="flex h-8 w-8 items-center justify-center rounded-md text-red-800 transition hover:bg-red-50 hover:text-red-900 focus:outline-none focus:ring-2 focus:ring-red-400"
+        className="flex h-10 w-10 items-center justify-center text-red-800 transition hover:bg-red-50 hover:text-red-900 focus:outline-none focus:ring-2 focus:ring-red-400"
         onClick={() => reduceQuantity()}
         aria-label="Disminuir cantidad"
       >
@@ -57,12 +57,13 @@ const Quantity = ({ quantity, handleQuantity }) => {
         value={cantidad}
         onChange={handleInputQuantity}
         min="1"
-        className="h-8 w-12 rounded-md border border-red-200 bg-red-50/40 text-center text-sm font-medium text-red-950 focus:outline-none focus:ring-2 focus:ring-red-400 [-moz-appearance:_textfield] [&::-webkit-outer-spin-button]:m-0 [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:m-0 [&::-webkit-inner-spin-button]:appearance-none"
+        aria-label="Cantidad"
+        className="h-10 w-12 border-x border-red-200 bg-red-50/40 text-center text-sm font-medium text-red-950 focus:outline-none focus:ring-2 focus:ring-red-400 [-moz-appearance:_textfield] [&::-webkit-outer-spin-button]:m-0 [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:m-0 [&::-webkit-inner-spin-button]:appearance-none"
       />
 
       <button
         type="button"
-        className="flex h-8 w-8 items-center justify-center rounded-md text-red-800 transition hover:bg-red-50 hover:text-red-900 focus:outline-none focus:ring-2 focus:ring-red-400"
+        className="flex h-10 w-10 items-center justify-center text-red-800 transition hover:bg-red-50 hover:text-red-900 focus:outline-none focus:ring-2 focus:ring-red-400"
         onClick={() => increaseQuantity()}
         aria-label="Aumentar cantidad"
       >
