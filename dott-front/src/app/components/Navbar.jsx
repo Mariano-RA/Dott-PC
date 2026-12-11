@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { Bars3Icon, XMarkIcon, ShoppingCartIcon } from "@heroicons/react/24/outline";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
+import { ContextGlobal } from "@/contexts/global.context";
 import Category from "./Category";
 import Cart from "./Cart";
 import Searchbar from "./Searchbar";
@@ -22,6 +23,9 @@ export default function Navbar() {
   ];
   const [show, setShow] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const { state } = useContext(ContextGlobal);
+  // CA-10: la cantidad de productos del carrito (misma cuenta que el título del panel).
+  const cartCount = state?.productCart?.length ?? 0;
 
   const handleCart = () => {
     setShow((prev) => {
@@ -120,13 +124,19 @@ export default function Navbar() {
             <div className="absolute inset-y-0 right-0 z-10 flex items-center pr-2 sm:static sm:inset-auto sm:ml-6 sm:pr-0">
               <button
                 type="button"
-                className="relative rounded-full bg-red-800 p-1 text-gray-400 hover:text-white focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-red-800"
+                className="relative inline-flex h-11 w-11 items-center justify-center rounded-full bg-red-800 text-gray-400 hover:text-white focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-red-800"
                 onClick={handleCart}
-                aria-label="Ver carrito"
+                aria-label={cartCount > 0 ? `Ver carrito, ${cartCount} productos` : "Ver carrito"}
               >
-                <span className="absolute -inset-1.5" />
-                <span className="sr-only">Ver carrito</span>
                 <ShoppingCartIcon className="h-6 w-6" aria-hidden="true" />
+                {cartCount > 0 ? (
+                  <span
+                    aria-hidden="true"
+                    className="absolute -right-0.5 -top-0.5 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full border-2 border-red-950 bg-red-600 px-1 text-[11px] font-bold leading-none text-white"
+                  >
+                    {cartCount}
+                  </span>
+                ) : null}
               </button>
 
               <Login />
@@ -154,7 +164,7 @@ export default function Navbar() {
                 </Link>
               ))}
               <Category />
-              <div className="px-2 w-100">
+              <div className="w-full px-2 pb-1">
                 <Searchbar />
               </div>
             </div>
