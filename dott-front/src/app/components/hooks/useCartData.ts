@@ -15,7 +15,7 @@ import { fetchDolarValue } from "@/lib/api/dolar";
 import type { CartItem } from "@/lib/cart-types";
 import { api } from "@/constants/routes";
 import { fetchJson } from "@/lib/http/fetchJson";
-import { fetchDirecciones } from "@/app/components/cuenta/cuentaApi";
+import { fetchDirecciones, fetchPerfil } from "@/app/components/cuenta/cuentaApi";
 
 export type AlertState = {
   show: boolean;
@@ -38,6 +38,14 @@ type Direccion = {
   esPrincipal?: boolean;
 };
 
+/** C1: datos del perfil del cliente (en el carrito se muestran en solo lectura, D14). */
+export type Perfil = {
+  nombre: string;
+  apellido: string;
+  telefono: string;
+  canalNotificacion?: string;
+};
+
 const FORMSPREE_ENDPOINT = "https://formspree.io/f/xqagravw";
 
 const IS_LOCAL_AUTH_BYPASS = process.env.NEXT_PUBLIC_LOCAL_DEV_AUTH_BYPASS === "true";
@@ -47,6 +55,16 @@ type CartContextValue = {
   clearCart?: () => void;
 };
 
+/** D14: el perfil está completo con nombre, apellido y teléfono cargados. */
+function perfilEstaCompleto(perfil: Perfil | null): boolean {
+  if (!perfil) return false;
+  return Boolean(
+    String(perfil.nombre ?? "").trim() &&
+      String(perfil.apellido ?? "").trim() &&
+      String(perfil.telefono ?? "").trim()
+  );
+}
+
 export function useCartData(open: boolean) {
   const ctx = useContext(ContextGlobal) as CartContextValue | undefined;
   const state = ctx?.state ?? { productCart: [], categorys: [] };
@@ -54,10 +72,12 @@ export function useCartData(open: boolean) {
 
   const { user, isLoading: isLoadingUser } = useUser();
 
+  const isAuthenticated = IS_LOCAL_AUTH_BYPASS || Boolean(user);
+
   const [displayPlans, setDisplayPlans] = useState<DisplayPlan[]>([]);
   const [valorDolar, setValorDolar] = useState(0);
-  const [clientName, setClientName] = useState("");
-  const [clientWsp, setClientWsp] = useState("");
+  const [perfil, setPerfil] = useState<Perfil | null>(null);
+  const [perfilCargando, setPerfilCargando] = useState(false);
   const [modalidad, setModalidad] = useState<ModalidadEntrega>("ENVIO");
   const [direcciones, setDirecciones] = useState<Direccion[]>([]);
   const [direccionId, setDireccionId] = useState<number | null>(null);
@@ -67,6 +87,8 @@ export function useCartData(open: boolean) {
     message: "",
     type: "error",
   });
+
+  const perfilCompleto = perfilEstaCompleto(perfil);
 
   const totalCart = useMemo(() => {
     return (state.productCart as CartItem[]).reduce(
@@ -107,9 +129,33 @@ export function useCartData(open: boolean) {
     };
   }, [open, totalCart]);
 
+  // D14: con sesión se leen los datos del perfil (C1); sin sesión no hay formulario.
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setPerfil(null);
+      setPerfilCargando(false);
+      return;
+    }
+    let cancelled = false;
+    setPerfilCargando(true);
+    (async () => {
+      try {
+        const data = await fetchPerfil();
+        if (!cancelled) setPerfil(data);
+      } catch {
+        if (!cancelled) setPerfil(null);
+      } finally {
+        if (!cancelled) setPerfilCargando(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated]);
+
   // CA-9: con sesión, el envío necesita una de las direcciones del cliente.
   useEffect(() => {
-    if (!IS_LOCAL_AUTH_BYPASS && !user) {
+    if (!isAuthenticated) {
       setDirecciones([]);
       setDireccionId(null);
       return;
@@ -132,7 +178,7 @@ export function useCartData(open: boolean) {
     return () => {
       cancelled = true;
     };
-  }, [user]);
+  }, [isAuthenticated]);
 
   const handleCloseAlert = () => {
     setAlerta((prev) => ({ ...prev, show: false }));
@@ -141,13 +187,13 @@ export function useCartData(open: boolean) {
   /** Aviso por Formspree (D2): se mantiene; es informativo y no bloquea el pedido. */
   const enviarAvisoFormspree = async (
     nombre: string,
-    whatsapp: string,
+    telefono: string,
     cartItems: CartItem[]
   ) => {
     const budgetData = {
       subject: `Pedido para ${nombre}`,
       cliente_nombre: nombre,
-      cliente_whatsapp: whatsapp,
+      cliente_whatsapp: telefono,
       productos: cartItems
         .map(
           (item) =>
@@ -184,20 +230,26 @@ export function useCartData(open: boolean) {
     }
 
     // CA-9: sin sesión se manda a iniciar sesión; el carrito se conserva en localStorage.
-    if (!IS_LOCAL_AUTH_BYPASS && !user) {
+    if (!isAuthenticated) {
       const returnTo = `${window.location.pathname}${window.location.search}`;
       window.location.href = `${api.auth.login}?returnTo=${encodeURIComponent(returnTo)}`;
       return;
     }
 
-    const nombre = clientName.trim();
-    const whatsapp = clientWsp.trim();
-
-    if (!nombre || !whatsapp) {
+    // D14: no se puede enviar hasta que el perfil esté completo.
+    if (perfilCargando) {
       setAlerta({
         show: true,
-        message:
-          "Por favor, completa tu nombre y WhatsApp para enviar el pedido.",
+        message: "Estamos cargando tus datos. Probá de nuevo en un momento.",
+        type: "error",
+      });
+      return;
+    }
+
+    if (!perfilCompleto) {
+      setAlerta({
+        show: true,
+        message: "Completá tu perfil en Mi cuenta para enviar el pedido.",
         type: "error",
       });
       return;
@@ -212,6 +264,9 @@ export function useCartData(open: boolean) {
       });
       return;
     }
+
+    const nombre = String(perfil?.nombre ?? "").trim();
+    const telefono = String(perfil?.telefono ?? "").trim();
 
     setSending(true);
     try {
@@ -234,10 +289,8 @@ export function useCartData(open: boolean) {
 
       // El pedido se creó: recién ahora se vacía el carrito (si falla, queda intacto).
       clearCart?.();
-      await enviarAvisoFormspree(nombre, whatsapp, cartItems);
+      await enviarAvisoFormspree(nombre, telefono, cartItems);
 
-      setClientName("");
-      setClientWsp("");
       setAlerta({
         show: true,
         message: `¡Gracias ${nombre}! Tu pedido fue creado.`,
@@ -266,17 +319,16 @@ export function useCartData(open: boolean) {
     totalCart,
     displayPlans,
     valorDolar,
-    clientName,
-    setClientName,
-    clientWsp,
-    setClientWsp,
+    perfil,
+    perfilCompleto,
+    perfilCargando,
     modalidad,
     setModalidad,
     direcciones,
     direccionId,
     setDireccionId,
     sending,
-    isAuthenticated: IS_LOCAL_AUTH_BYPASS || Boolean(user),
+    isAuthenticated,
     isLoadingUser,
     alerta,
     handleCloseAlert,
