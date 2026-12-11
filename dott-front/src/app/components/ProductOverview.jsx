@@ -140,6 +140,11 @@ export default function ProductOverview({ action, close, product }) {
     }
   }
 
+  // CA-14: foco visible con teclado y alto cómodo para el dedo (≈40 px).
+  const focusRing =
+    "focus:outline-none focus-visible:ring-2 focus-visible:ring-red-700 focus-visible:ring-offset-2";
+  const cartButtonLabel = isSelected ? "Quitar del carrito" : "Agregar al carrito";
+
   return (
     <Transition.Root show={open} as="div" className="contents">
       <Dialog as="div" className="relative z-50" onClose={setOpen}>
@@ -168,173 +173,210 @@ export default function ProductOverview({ action, close, product }) {
               leaveFrom="opacity-100 translate-y-0 md:scale-100"
               leaveTo="opacity-0 translate-y-4 md:translate-y-0 md:scale-95"
             >
-              <Dialog.Panel className="flex w-full transform text-left text-base transition md:my-8 md:max-w-2xl md:px-4 lg:max-w-3xl">
+              <Dialog.Panel className="flex w-full transform text-left text-base transition md:my-8 md:max-w-3xl md:px-4 lg:max-w-5xl">
                 <div className="relative flex w-full flex-col overflow-hidden rounded-xl border border-red-100 bg-white shadow-2xl">
                   <button
                     type="button"
-                    className="absolute right-4 top-4 rounded-md p-1 text-neutral-500 transition hover:bg-red-50 hover:text-red-900"
+                    className={`absolute right-4 top-4 z-10 inline-flex h-10 w-10 items-center justify-center rounded-md text-neutral-500 transition hover:bg-red-50 hover:text-red-900 ${focusRing}`}
                     onClick={() => setOpen(false)}
                   >
                     <span className="sr-only">Cerrar</span>
                     <XMarkIcon className="h-6 w-6" aria-hidden="true" />
                   </button>
 
-                  <div className="w-full space-y-5 px-5 pb-6 pt-12 sm:px-7 sm:pt-10">
-                    <div className="border-b border-red-100 pb-4">
+                  {/* pb-24 deja libre la barra inferior fija del teléfono (CA-6); en escritorio vuelve a pb-6 */}
+                  <div className="w-full px-5 pb-24 pt-7 sm:px-7 md:pb-6">
+                    <div className="border-b border-red-100 pb-4 pr-10">
                       <p className="text-xs font-semibold uppercase tracking-wide text-red-700">Detalle del producto</p>
                       <h3 className="mt-1 text-xl font-semibold text-neutral-900">{product?.producto || "Producto"}</h3>
                       <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
-                        <span className="rounded-full bg-red-100 px-2 py-1 font-medium text-red-900">
+                        <span className="rounded-full bg-red-100 px-2.5 py-1 font-medium text-red-900">
                           {product?.categoria || "Sin categoria"}
                         </span>
                         {showAdminProductMeta ? (
-                          <span className="rounded-full border border-red-200 bg-white px-2 py-1 font-medium text-red-900">
+                          <span className="rounded-full border border-red-200 bg-white px-2.5 py-1 font-medium text-red-900">
                             Proveedor: {product?.proveedor?.toUpperCase() || "-"}
                           </span>
                         ) : null}
                       </div>
                     </div>
 
-                    <div className="flex flex-col items-center gap-3">
-                      <button
-                        type="button"
-                        className={`relative h-36 w-36 shrink-0 overflow-hidden rounded-lg border border-red-100 bg-white ${
-                          canPreviewImage ? "cursor-zoom-in" : "cursor-default"
-                        }`}
-                        onClick={() => {
-                          if (canPreviewImage) {
-                            setImagePreviewOpen(true);
-                          }
-                        }}
-                        aria-label={canPreviewImage ? "Ampliar imagen del producto" : "Imagen no disponible"}
-                        disabled={!canPreviewImage}
-                      >
-                        <Image
-                          src={imageSrc}
-                          alt={product?.producto ? `Imagen de ${product.producto}` : "Imagen del producto"}
-                          fill
-                          className="object-contain p-3"
-                          sizes="144px"
-                          onLoad={() => setImageLoading(false)}
-                          onError={handleImageError}
-                        />
-                        {imageLoading ? (
-                          <span className="absolute inset-0 z-10 flex items-center justify-center bg-white/80">
-                            <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-red-400 border-r-transparent" />
-                          </span>
-                        ) : null}
-                      </button>
-                      {galleryUrls.length > 1 ? (
-                        <div className="flex max-w-full flex-wrap justify-center gap-2">
-                          {galleryUrls.map((url, idx) => (
-                            <button
-                              key={url}
-                              type="button"
-                              className={`relative h-12 w-12 overflow-hidden rounded-md border ${
-                                selectedIndex === idx
-                                  ? "border-red-700 ring-1 ring-red-700"
-                                  : "border-red-100"
-                              } bg-white`}
-                              onClick={() => {
-                                setSelectedIndex(idx);
-                                setImageSrc(url);
-                                setImageLoading(true);
-                              }}
-                              aria-label={`Ver imagen ${idx + 1}`}
-                            >
-                              <Image
-                                src={url}
-                                alt=""
-                                fill
-                                className="object-contain p-1"
-                                sizes="48px"
-                              />
-                            </button>
-                          ))}
-                        </div>
-                      ) : null}
-                      {!canPreviewImage ? <p className="text-xs text-neutral-600">Sin imagen disponible.</p> : null}
-                    </div>
+                    {/* CA-6: en escritorio dos columnas (media a la izquierda, info a la derecha) */}
+                    <div className="mt-5 flex flex-col gap-5 md:flex-row md:items-start md:gap-7">
+                      {/* reemplaza el bloque de imagen 144 px + galería */}
+                      <div className="flex flex-col gap-3 md:sticky md:top-4 md:w-[42%] md:shrink-0">
+                        <button
+                          type="button"
+                          className={`relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-lg border border-red-100 bg-gradient-to-b from-neutral-50 to-white p-4 ${
+                            canPreviewImage
+                              ? `cursor-zoom-in ${focusRing}`
+                              : "cursor-default"
+                          }`}
+                          onClick={() => {
+                            if (canPreviewImage) {
+                              setImagePreviewOpen(true);
+                            }
+                          }}
+                          aria-label={canPreviewImage ? "Ampliar imagen del producto" : "Imagen no disponible"}
+                          disabled={!canPreviewImage}
+                        >
+                          <Image
+                            src={imageSrc}
+                            alt={product?.producto ? `Imagen de ${product.producto}` : "Imagen del producto"}
+                            fill
+                            className="object-contain p-4"
+                            sizes="(max-width: 768px) 90vw, 430px"
+                            onLoad={() => setImageLoading(false)}
+                            onError={handleImageError}
+                          />
+                          {imageLoading ? (
+                            <span className="absolute inset-0 z-10 flex items-center justify-center bg-white/80">
+                              <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-red-400 border-r-transparent" />
+                            </span>
+                          ) : null}
+                        </button>
 
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <div className="rounded-lg border border-red-100 bg-red-50 p-4">
-                        <p className="text-xs uppercase tracking-wide text-red-700">Precio contado</p>
-                        <p className="mt-1 text-2xl font-semibold text-red-950">{formatARS(product?.precioEfectivo)}</p>
-                      </div>
-                      <div className="rounded-lg border border-red-100 bg-white p-4">
-                        <p className="text-xs uppercase tracking-wide text-red-700">Cuotas desde</p>
-                        <p className="mt-1 text-lg font-semibold text-neutral-900">{cuotaDesde}</p>
-                      </div>
-                    </div>
-
-                    <div className="rounded-lg border border-red-100 bg-white p-4">
-                      <p className="text-sm font-semibold text-neutral-900">Planes de cuotas</p>
-                      {cuotas.length === 0 ? (
-                        <p className="mt-2 text-sm text-neutral-600">Este producto no tiene planes de cuotas disponibles.</p>
-                      ) : (
-                        <ul role="list" className="mt-3 space-y-2">
-                          {cuotas.map((datoCuota, idx) => {
-                            const cantidadCuotas = Number(datoCuota.CantidadCuotas) || 0;
-                            const total = Number(datoCuota.Total) || 0;
-                            const porCuota = cantidadCuotas > 0 ? Math.round(total / cantidadCuotas) : total;
-                            const planLabel =
-                              datoCuota.planLabel ||
-                              (cantidadCuotas > 0 ? `${cantidadCuotas} cuotas` : "Plan");
-
-                            return (
-                              <li
-                                key={datoCuota.planKey || `${cantidadCuotas}-${idx}`}
-                                className="flex items-center justify-between rounded-md border border-red-100 px-3 py-2"
+                        {galleryUrls.length > 1 ? (
+                          <div className="flex max-w-full flex-wrap gap-2.5">
+                            {galleryUrls.map((url, idx) => (
+                              <button
+                                key={url}
+                                type="button"
+                                className={`relative h-16 w-16 overflow-hidden rounded-md border-2 bg-white p-1.5 ${
+                                  selectedIndex === idx
+                                    ? "border-red-700 ring-1 ring-red-700"
+                                    : "border-red-100"
+                                } ${focusRing}`}
+                                onClick={() => {
+                                  setSelectedIndex(idx);
+                                  setImageSrc(url);
+                                  setImageLoading(true);
+                                }}
+                                aria-label={`Ver imagen ${idx + 1}`}
                               >
-                                <span className="text-sm font-medium text-neutral-800">{planLabel}</span>
-                                <span className="text-sm font-semibold text-red-900">{formatARS(porCuota)}</span>
-                              </li>
-                            );
-                          })}
-                        </ul>
-                      )}
-                    </div>
-
-                    {hasSpecs ? (
-                      <div className="rounded-lg border border-red-100 bg-white p-4">
-                        <p className="text-sm font-semibold text-neutral-900">Descripción y atributos</p>
-                        {descripcion ? (
-                          <p className="mt-2 whitespace-pre-wrap text-sm text-neutral-700">{descripcion}</p>
-                        ) : null}
-                        {atributos.length > 0 ? (
-                          <dl className={`mt-3 space-y-2 ${descripcion ? "border-t border-red-100 pt-3" : ""}`}>
-                            {atributos.map((attr, idx) => (
-                              <div
-                                key={`${attr.nombre}-${idx}`}
-                                className="grid gap-0.5 sm:grid-cols-[minmax(8rem,12rem)_1fr] sm:gap-3"
-                              >
-                                <dt className="text-xs font-medium uppercase tracking-wide text-red-800">
-                                  {attr.nombre || "Atributo"}
-                                </dt>
-                                <dd className="text-sm text-neutral-800">{attr.valor || "—"}</dd>
-                              </div>
+                                <Image
+                                  src={url}
+                                  alt=""
+                                  fill
+                                  className="object-contain"
+                                  sizes="64px"
+                                />
+                              </button>
                             ))}
-                          </dl>
+                          </div>
+                        ) : null}
+
+                        {canPreviewImage ? (
+                          <p className="text-xs text-neutral-500">Tocá la imagen para ampliar (zoom).</p>
+                        ) : (
+                          <p className="text-xs text-neutral-600">Sin imagen disponible.</p>
+                        )}
+                      </div>
+
+                      <div className="min-w-0 flex-1">
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <div className="rounded-lg border border-red-100 bg-red-50 p-4">
+                            <p className="text-xs font-semibold uppercase tracking-wide text-red-700">Precio contado</p>
+                            <p className="mt-1 text-2xl font-bold text-red-950">{formatARS(product?.precioEfectivo)}</p>
+                          </div>
+                          <div className="rounded-lg border border-red-100 bg-white p-4">
+                            <p className="text-xs font-semibold uppercase tracking-wide text-red-700">Cuotas desde</p>
+                            <p className="mt-1 text-lg font-semibold text-neutral-900">{cuotaDesde}</p>
+                          </div>
+                        </div>
+
+                        {/* CA-7: planes de cuotas en grilla compacta; D13: "Agregar al carrito" al pie de las cuotas en escritorio */}
+                        <div className="mt-4 rounded-lg border border-red-100 bg-white p-4">
+                          <p className="text-sm font-semibold text-neutral-900">Planes de cuotas</p>
+                          {cuotas.length === 0 ? (
+                            <p className="mt-2 text-sm text-neutral-600">Este producto no tiene planes de cuotas disponibles.</p>
+                          ) : (
+                            <ul role="list" className="mt-3 grid gap-2 sm:grid-cols-2">
+                              {cuotas.map((datoCuota, idx) => {
+                                const cantidadCuotas = Number(datoCuota.CantidadCuotas) || 0;
+                                const total = Number(datoCuota.Total) || 0;
+                                const porCuota = cantidadCuotas > 0 ? Math.round(total / cantidadCuotas) : total;
+                                const planLabel =
+                                  datoCuota.planLabel ||
+                                  (cantidadCuotas > 0 ? `${cantidadCuotas} cuotas` : "Plan");
+
+                                return (
+                                  <li
+                                    key={datoCuota.planKey || `${cantidadCuotas}-${idx}`}
+                                    className="flex items-center justify-between gap-2 rounded-md border border-red-100 bg-red-50 px-3 py-2"
+                                  >
+                                    <span className="text-sm font-semibold text-red-900">{planLabel}</span>
+                                    <span className="text-sm font-semibold text-red-950">{formatARS(porCuota)}</span>
+                                  </li>
+                                );
+                              })}
+                            </ul>
+                          )}
+
+                          <div className="mt-4 hidden gap-2 md:flex">
+                            <button
+                              type="button"
+                              className={`inline-flex min-h-[44px] flex-1 items-center justify-center rounded-md border border-red-200 bg-white px-4 text-sm font-medium text-red-900 transition hover:bg-red-50 ${focusRing}`}
+                              onClick={() => setOpen(false)}
+                            >
+                              Cerrar
+                            </button>
+                            <button
+                              type="button"
+                              className={`inline-flex min-h-[44px] flex-1 items-center justify-center rounded-md bg-red-950 px-4 text-sm font-medium text-white transition hover:bg-red-900 ${focusRing}`}
+                              onClick={handleCart}
+                            >
+                              {cartButtonLabel}
+                            </button>
+                          </div>
+                        </div>
+
+                        {hasSpecs ? (
+                          <div className="mt-4 rounded-lg border border-red-100 bg-white p-4">
+                            <p className="text-sm font-semibold text-neutral-900">Descripción y atributos</p>
+                            {descripcion ? (
+                              <p className="mt-2 whitespace-pre-line text-sm text-neutral-700">{descripcion}</p>
+                            ) : null}
+                            {atributos.length > 0 ? (
+                              /* CA-7: atributos en tabla */
+                              <table className={`w-full border-collapse text-sm ${descripcion ? "mt-3" : "mt-2"}`}>
+                                <tbody>
+                                  {atributos.map((attr, idx) => (
+                                    <tr
+                                      key={`${attr.nombre}-${idx}`}
+                                      className="border-b border-neutral-200 last:border-0"
+                                    >
+                                      <th
+                                        scope="row"
+                                        className="w-[38%] bg-neutral-100 px-3 py-2 text-left align-top text-xs font-semibold uppercase tracking-wide text-red-800"
+                                      >
+                                        {attr.nombre || "Atributo"}
+                                      </th>
+                                      <td className="px-3 py-2 align-top text-neutral-800">{attr.valor || "—"}</td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            ) : null}
+                          </div>
                         ) : null}
                       </div>
-                    ) : null}
-
-                    <div className="flex items-center justify-end gap-2 border-t border-red-100 pt-4">
-                      <button
-                        type="button"
-                        className="rounded-md border border-red-200 bg-white px-3 py-2 text-sm font-medium text-red-900 transition hover:bg-red-50"
-                        onClick={() => setOpen(false)}
-                      >
-                        Cerrar
-                      </button>
-                      <button
-                        type="button"
-                        className="rounded-md bg-red-950 px-3 py-2 text-sm font-medium text-white transition hover:bg-red-900"
-                        onClick={handleCart}
-                      >
-                        {isSelected ? "Quitar del carrito" : "Agregar al carrito"}
-                      </button>
                     </div>
+                  </div>
+
+                  {/* CA-6: barra inferior fija en teléfono con precio y "Agregar al carrito" */}
+                  <div className="fixed inset-x-0 bottom-0 z-[60] flex items-center gap-3 border-t border-red-200 bg-white px-5 py-3 shadow-[0_-6px_14px_-8px_rgba(15,23,42,0.25)] md:hidden">
+                    <div className="flex flex-col">
+                      <b className="text-lg font-bold text-red-950">{formatARS(product?.precioEfectivo)}</b>
+                      <span className="text-xs text-neutral-500">{cuotaDesde}</span>
+                    </div>
+                    <button
+                      type="button"
+                      className={`ml-auto inline-flex min-h-[44px] flex-1 items-center justify-center rounded-md bg-red-950 px-4 text-sm font-semibold text-white transition hover:bg-red-900 ${focusRing}`}
+                      onClick={handleCart}
+                    >
+                      {cartButtonLabel}
+                    </button>
                   </div>
                 </div>
               </Dialog.Panel>
@@ -372,7 +414,7 @@ export default function ProductOverview({ action, close, product }) {
               <Dialog.Panel className="relative w-full max-w-2xl overflow-hidden rounded-xl border border-red-100 bg-white p-3 shadow-2xl">
                 <button
                   type="button"
-                  className="absolute right-3 top-3 rounded-md bg-white/90 p-1 text-neutral-700 transition hover:bg-red-50 hover:text-red-900"
+                  className={`absolute right-3 top-3 inline-flex h-10 w-10 items-center justify-center rounded-md bg-white/90 text-neutral-700 transition hover:bg-red-50 hover:text-red-900 ${focusRing}`}
                   onClick={() => setImagePreviewOpen(false)}
                 >
                   <span className="sr-only">Cerrar vista ampliada</span>
