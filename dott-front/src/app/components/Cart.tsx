@@ -231,10 +231,6 @@ export default function Cart({ action, handleCloseCart }: CartProps) {
                                 </li>
                               ))}
                             </ul>
-                            <div className="mt-4 flex justify-between text-base font-semibold text-neutral-900">
-                              <p>Subtotal</p>
-                              <p>${new Intl.NumberFormat("es-AR").format(totalCart)}</p>
-                            </div>
                           </div>
 
                           {/* CA-3: pestaña "Datos y envío" (datos, cuotas, entrega). */}
@@ -396,8 +392,12 @@ export default function Cart({ action, handleCloseCart }: CartProps) {
                           </div>
                         </div>
 
-                        {/* CA-3: "Enviar pedido" fijo al pie en ambas pestañas. */}
+                        {/* CA-3 / D12: pie fijo (subtotal + "Enviar pedido") visible en ambos anchos y pestañas. */}
                         <div className="shrink-0 border-t border-red-100 bg-white px-4 py-4 sm:px-6">
+                          <div className="mb-3 flex justify-between text-base font-semibold text-neutral-900">
+                            <p>Subtotal</p>
+                            <p>${new Intl.NumberFormat("es-AR").format(totalCart)}</p>
+                          </div>
                           <button
                             type="button"
                             disabled={enviarDeshabilitado}
