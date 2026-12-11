@@ -4,34 +4,28 @@ import ProductOverview from "@/app/components/ProductOverview";
 import { ContextGlobal } from "@/contexts/global.context";
 import { Dialog, Transition } from "@headlessui/react";
 import {
-  TrashIcon,
+  CheckIcon,
+  PhotoIcon,
   ShoppingBagIcon,
-  InformationCircleIcon,
   XMarkIcon,
 } from "@heroicons/react/24/outline";
+import { cn } from "@/lib/utils";
 import { formatARS, getCuotaDesdeText } from "@/lib/formatters";
+import { getProductImageSrc, PRODUCT_IMAGE_FALLBACK } from "@/app/products/shared/productImage";
 
 const ProductCard = ({ product }) => {
   const [show, setShow] = useState(false);
   const [imagePreviewOpen, setImagePreviewOpen] = useState(false);
   const [imageLoading, setImageLoading] = useState(true);
   const [productDetail, setProductDetail] = useState(null);
+  // CA-2: confirmación breve visible al agregar al carrito.
+  const [justAdded, setJustAdded] = useState(false);
   const { state, addCart, removeCart } = useContext(ContextGlobal);
 
-  const fallback = "/img/product-placeholder.svg";
-
-  const computedImageSrc = useMemo(() => {
-    const prov =
-      typeof product?.proveedor === "string"
-        ? product.proveedor.trim().toLowerCase()
-        : "";
-    const codigo =
-      typeof product?.codigo === "string" ? product.codigo.trim() : "";
-    if (prov && codigo && ["elit", "nb", "eikon", "mega", "air", "invid"].includes(prov)) {
-      return `/api/nest/imagenes/${encodeURIComponent(prov)}/${encodeURIComponent(codigo)}`;
-    }
-    return fallback;
-  }, [product?.proveedor, product?.codigo]);
+  const computedImageSrc = useMemo(
+    () => getProductImageSrc(product),
+    [product]
+  );
 
   const [imageSrc, setImageSrc] = useState(computedImageSrc);
 
@@ -40,12 +34,18 @@ const ProductCard = ({ product }) => {
     setImageLoading(true);
   }, [computedImageSrc]);
 
+  useEffect(() => {
+    if (!justAdded) return undefined;
+    const timeout = setTimeout(() => setJustAdded(false), 2500);
+    return () => clearTimeout(timeout);
+  }, [justAdded]);
+
   const handleImageError = () => {
     // Si falla el endpoint del proveedor, mostramos el placeholder local.
-    setImageSrc((prev) => (prev === fallback ? prev : fallback));
+    setImageSrc((prev) => (prev === PRODUCT_IMAGE_FALLBACK ? prev : PRODUCT_IMAGE_FALLBACK));
     setImageLoading(false);
   };
-  const canPreviewImage = imageSrc !== fallback;
+  const canPreviewImage = imageSrc !== PRODUCT_IMAGE_FALLBACK;
 
   const isSelected = useMemo(() => {
     return state.productCart.some((prodCart) => prodCart.id === product.id);
@@ -75,75 +75,114 @@ const ProductCard = ({ product }) => {
   function handleCart() {
     if (isSelected) {
       removeCart(product.id);
+      setJustAdded(false);
     } else {
       addCart({ ...product, quantity: 1 });
+      setJustAdded(true);
     }
   }
 
   return (
-    <article className="flex h-full min-h-44 w-full flex-col justify-between rounded-lg border border-border p-4 shadow-sm">
-      <div className="flex items-start gap-3">
-        <button
-          type="button"
-          className={`relative h-16 w-16 shrink-0 overflow-hidden rounded-md border border-border bg-white p-0 text-left transition focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600 ${
-            canPreviewImage
-              ? "cursor-zoom-in hover:ring-2 hover:ring-red-300"
-              : "cursor-default opacity-90"
-          }`}
-          onClick={(e) => {
-            e.stopPropagation();
-            openImagePreview();
-          }}
-          aria-label={
-            canPreviewImage
-              ? `Ampliar imagen de ${product?.producto || "producto"}`
-              : "Sin imagen para ampliar"
-          }
-          disabled={!canPreviewImage}
-        >
-          <Image
-            src={imageSrc}
-            alt={product?.producto ? `Imagen de ${product.producto}` : "Imagen del producto"}
-            fill
-            className="object-contain p-1"
-            sizes="64px"
-            onLoad={() => setImageLoading(false)}
-            onError={handleImageError}
-          />
-        </button>
-
-        <div className="space-y-2">
-          <p className="line-clamp-3 text-sm font-semibold text-foreground">
-            {product?.producto?.toUpperCase()}
-          </p>
-          <p className="text-lg font-semibold text-foreground">
-            {formatARS(product?.precioEfectivo)}
-          </p>
-          <p className="text-xs text-muted-foreground">
-            Cuotas desde: {cuotaDesde}
-          </p>
-        </div>
+    <article
+      className={cn(
+        "flex h-full w-full flex-col overflow-hidden rounded-lg border bg-white shadow-sm transition",
+        isSelected ? "border-red-200 ring-1 ring-red-200" : "border-border"
+      )}
+    >
+      {/* CA-1: imagen más grande que los 64 px anteriores (ocupa el ancho de la tarjeta). */}
+      <div
+        className={cn(
+          "relative flex aspect-[16/10] items-center justify-center border-b border-border p-3",
+          isSelected ? "bg-red-50" : "bg-gradient-to-b from-neutral-50 to-white"
+        )}
+      >
+        {canPreviewImage ? (
+          <button
+            type="button"
+            className="group relative flex h-full w-full cursor-zoom-in items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
+            onClick={(e) => {
+              e.stopPropagation();
+              openImagePreview();
+            }}
+            aria-label={`Ampliar imagen de ${product?.producto || "producto"}`}
+          >
+            <Image
+              src={imageSrc}
+              alt={product?.producto ? `Imagen de ${product.producto}` : "Imagen del producto"}
+              fill
+              className="object-contain p-2"
+              sizes="(max-width: 640px) 90vw, (max-width: 1024px) 45vw, 300px"
+              onLoad={() => setImageLoading(false)}
+              onError={handleImageError}
+            />
+          </button>
+        ) : (
+          <div className="flex flex-col items-center gap-2 text-neutral-400">
+            <PhotoIcon className="h-9 w-9" aria-hidden="true" />
+            <span className="text-xs">Sin imagen disponible</span>
+          </div>
+        )}
       </div>
 
-      <div className="mt-4 flex items-center justify-end gap-2">
-        <button
-          className="rounded-md border border-red-200 bg-white p-2 text-red-900 transition hover:bg-red-50"
-          onClick={() => handleProductOverview(product)}
-          aria-label="Ver detalle del producto"
-        >
-          <InformationCircleIcon className="h-5 w-5" aria-hidden="true" />
-        </button>
-        <button
-          className="rounded-md bg-red-950 p-2 text-white transition hover:bg-red-900"
-          onClick={() => handleCart(product)}
-          aria-label={isSelected ? "Quitar del carrito" : "Agregar al carrito"}
-        >
-          {isSelected ? (
-            <TrashIcon className="h-5 w-5" aria-hidden="true" />
-          ) : (
-            <ShoppingBagIcon className="h-5 w-5" aria-hidden="true" />
-          )}
-        </button>
+      <div className="flex flex-1 flex-col gap-2 p-4">
+        {/* CA-1: nombre legible, sin forzar todo en mayúsculas. */}
+        <h3 className="line-clamp-3 text-sm font-semibold leading-snug text-foreground">
+          {product?.producto}
+        </h3>
+
+        <div className="flex flex-col gap-0.5">
+          <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            Precio de contado
+          </span>
+          <span className="text-lg font-bold text-red-950">{formatARS(product?.precioEfectivo)}</span>
+          <span className="text-sm font-semibold text-red-900">
+            Cuotas desde <span className="font-normal text-muted-foreground">{cuotaDesde}</span>
+          </span>
+        </div>
+
+        {justAdded ? (
+          <p
+            role="status"
+            className="flex items-center gap-1.5 rounded-md bg-success/10 px-2.5 py-1.5 text-xs font-semibold text-success"
+          >
+            <CheckIcon className="h-3.5 w-3.5" aria-hidden="true" />
+            Agregado al carrito
+          </p>
+        ) : null}
+
+        <div className="mt-auto flex gap-2">
+          <button
+            type="button"
+            className="inline-flex min-h-[40px] flex-1 items-center justify-center rounded-md border border-red-200 bg-white px-3 text-center text-[13px] font-semibold leading-tight text-red-900 transition hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
+            onClick={() => handleProductOverview(product)}
+          >
+            Ver detalle
+          </button>
+          <button
+            type="button"
+            className={cn(
+              "inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-md border px-3 text-center text-[13px] font-semibold leading-tight transition focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600",
+              isSelected
+                ? "border-red-200 bg-white text-red-900 hover:bg-red-50"
+                : "border-red-950 bg-red-950 text-white hover:bg-red-900"
+            )}
+            onClick={() => handleCart(product)}
+            aria-pressed={isSelected}
+            aria-label={isSelected ? "Quitar del carrito" : "Agregar al carrito"}
+          >
+            {isSelected ? (
+              <>
+                <CheckIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                En el carrito
+              </>
+            ) : (
+              <>
+                <ShoppingBagIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                Agregar al carrito
+              </>
+            )}
+          </button>
+        </div>
       </div>
 
       {productDetail != null ? (
